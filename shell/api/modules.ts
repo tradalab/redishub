@@ -52,10 +52,18 @@ export const clipboard = {
   writeImage: (params?: ClipboardWriteImageRequest) => scorix.invoke<string>("mod:clipboard:WriteImage", params),
 };
 
-/** Copies text on the user's machine: the module on desktop, the page's clipboard in web mode. Rejects when nothing copied. */
+/** Copies text on the user's machine: the module on desktop, falling back to a selection copy when the OS has no clipboard tool, and the page's clipboard in web mode. Rejects when nothing copied. */
 export async function writeClipboard(text: string): Promise<void> {
   if (!isWebMode() && !(await webModeReady())) {
-    await clipboard.write({ text });
+    try {
+      await clipboard.write({ text });
+    } catch (moduleError) {
+      try {
+        copyBySelection(text);
+      } catch {
+        throw moduleError;
+      }
+    }
     return;
   }
   if (navigator.clipboard) {
@@ -93,8 +101,17 @@ export interface EnvInfo {
   darkMode: boolean | null;
 }
 
+export interface EnvLanguage {
+  language?: string;
+  supported?: boolean;
+}
+
 export const env = {
   info: () => scorix.invoke<EnvInfo | null>("mod:env:Info"),
+  /** Language reports the language the app picked for itself apart from the system's. */
+  language: () => scorix.invoke<EnvLanguage | null>("mod:env:Language"),
+  /** SetLanguage gives the app its own language through Android's per-app language setting; an empty one follows the system again. It does nothing before Android 13 and is unavailable on desktop. */
+  setLanguage: (params?: EnvLanguage) => scorix.invoke<string>("mod:env:SetLanguage", params),
 };
 
 
@@ -168,10 +185,43 @@ export interface UpdaterResult {
   local_path: string;
   install: string;
   update_command: string;
+  format: string;
+  critical: boolean;
+  pub_date: string;
+  channel: string;
+}
+
+export interface UpdaterSkipRequest {
+  version?: string;
+}
+
+export interface UpdaterChannelRequest {
+  channel?: string;
+}
+
+export interface UpdaterChannelInfo {
+  current: string;
+  available: string[];
+}
+
+export interface UpdaterProgress {
+  version: string;
+  done: number;
+  total: number;
 }
 
 export const updater = {
   checkForUpdate: () => scorix.invoke<UpdaterResult | null>("mod:updater:CheckForUpdate"),
+  checkNow: () => scorix.invoke<UpdaterResult | null>("mod:updater:CheckNow"),
   fullUpdate: () => scorix.invoke<UpdaterResult | null>("mod:updater:FullUpdate"),
+  downloadUpdate: () => scorix.invoke<UpdaterResult | null>("mod:updater:DownloadUpdate"),
+  installUpdate: () => scorix.invoke<UpdaterResult | null>("mod:updater:InstallUpdate"),
+  installOnQuit: () => scorix.invoke<void>("mod:updater:InstallOnQuit"),
+  cancel: () => scorix.invoke<void>("mod:updater:Cancel"),
+  skipVersion: (params?: UpdaterSkipRequest) => scorix.invoke<void>("mod:updater:SkipVersion", params),
+  setChannel: (params?: UpdaterChannelRequest) => scorix.invoke<void>("mod:updater:SetChannel", params),
+  channel: () => scorix.invoke<UpdaterChannelInfo | null>("mod:updater:Channel"),
+  onProgress: (cb: (e: UpdaterProgress) => void) => scorix.on("mod:updater:progress", cb),
+  onDownloaded: (cb: (e: UpdaterResult) => void) => scorix.on("mod:updater:downloaded", cb),
 };
 
