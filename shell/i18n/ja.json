@@ -373,5 +373,11 @@
   "add": "追加",
   "timeout_s": "タイムアウト (秒)",
   "ssh_kind_keypair": "鍵ペア",
-  "ssh_kind_agent": "SSH エージェント"
+  "ssh_kind_agent": "SSH エージェント",
+  "downloading_update": "アップデートをダウンロード中",
+  "update_ready": "バージョン {{v}} をダウンロードしました",
+  "install_now": "再起動してインストール",
+  "install_on_quit": "終了時にインストール",
+  "update_on_quit_set": "RedisHub の終了時にアップデートをインストールします",
+  "skip_version": "このバージョンをスキップ"
 }

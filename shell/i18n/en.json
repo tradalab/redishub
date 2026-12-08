@@ -373,5 +373,11 @@
   "add": "Add",
   "timeout_s": "Timeout (s)",
   "ssh_kind_keypair": "Key pair",
-  "ssh_kind_agent": "SSH agent"
+  "ssh_kind_agent": "SSH agent",
+  "downloading_update": "Downloading the update",
+  "update_ready": "Version {{v}} is downloaded",
+  "install_now": "Restart and install",
+  "install_on_quit": "Install when I quit",
+  "update_on_quit_set": "The update installs when you quit RedisHub",
+  "skip_version": "Skip this version"
 }

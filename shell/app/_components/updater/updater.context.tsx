@@ -1,12 +1,13 @@
 "use client"
 
 import { createContext, useContext } from "react"
+import type { UpdaterResult } from "@/api/modules"
 
 interface UpdaterContextType {
   loading: boolean
   newVersion: string | undefined
   notes: string | undefined
-  checkUpdate: (options?: { silent?: boolean }) => Promise<{ new_version: string; notes: string } | null>
+  checkUpdate: (options?: { silent?: boolean }) => Promise<UpdaterResult | null>
   fullUpdate: () => Promise<void>
   popup: () => void
 }

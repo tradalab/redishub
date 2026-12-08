@@ -373,5 +373,11 @@
   "add": "Thêm",
   "timeout_s": "Timeout (giây)",
   "ssh_kind_keypair": "Cặp khoá",
-  "ssh_kind_agent": "SSH agent"
+  "ssh_kind_agent": "SSH agent",
+  "downloading_update": "Đang tải bản cập nhật",
+  "update_ready": "Đã tải xong bản {{v}}",
+  "install_now": "Khởi động lại và cài",
+  "install_on_quit": "Cài khi tôi thoát",
+  "update_on_quit_set": "Bản cập nhật sẽ được cài khi bạn thoát RedisHub",
+  "skip_version": "Bỏ qua bản này"
 }
