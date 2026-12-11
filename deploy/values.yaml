@@ -38,22 +38,3 @@ persistence:
   accessModes:
     - ReadWriteOnce
   mountPath: /root/.local/share/RedisHub
-ingress:
-  enabled: true
-  host: redis.tradalab.com
-  pathPrefix: ""
-  priority: 0
-  tlsSecretName: redis-tradalab-com-tls
-  redirect: true
-  requestHeaders:
-    X-Forwarded-Proto: "https"
-    Connection: "upgrade"
-    Upgrade: "websocket"
-  sticky: true
-  flushInterval: 100ms
-certificate:
-  enabled: true
-  host: redis.tradalab.com
-  secretName: redis-tradalab-com-tls
-  issuerName: letsencrypt-prod
-  issuerKind: ClusterIssuer
