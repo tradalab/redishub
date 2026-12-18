@@ -379,5 +379,7 @@
   "install_now": "Khởi động lại và cài",
   "install_on_quit": "Cài khi tôi thoát",
   "update_on_quit_set": "Bản cập nhật sẽ được cài khi bạn thoát RedisHub",
-  "skip_version": "Bỏ qua bản này"
+  "skip_version": "Bỏ qua bản này",
+  "update_rolled_back": "RedisHub {{v}} không khởi động được nên đã quay về bản trước",
+  "update_rolled_back_hint": "Bản này sẽ không tự được mời lại. Bấm kiểm tra cập nhật để thử lại, hoặc chờ bản sau."
 }

@@ -6,15 +6,13 @@ import { useTranslation } from "react-i18next"
 import { openExternal, updater, type UpdaterProgress, type UpdaterResult } from "@/api/modules"
 import { system } from "@/api"
 import { useSetting, useSettings } from "@/hooks/api/setting.api"
-import { updateStep } from "@/lib/update-step"
+import { phaseAfterCheck, rollbackToAnnounce, updateStep, type UpdatePhase } from "@/lib/update-step"
 import { LoadProgress, ReleaseNotes } from "@tradalab/lyra/blocks"
 import { Spinner, toast } from "@tradalab/lyra/ui"
 import { UpdaterContext } from "./updater.context"
 
 const RELEASES_URL = "https://github.com/tradalab/redishub/releases"
 const TOAST_ID = "updater"
-
-type Phase = "offer" | "downloading" | "ready"
 
 function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : typeof e === "string" ? e : "unknown_error"
@@ -24,20 +22,25 @@ export const UpdaterProvider = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<UpdaterResult | null>(null)
-  const [phase, setPhase] = useState<Phase>("offer")
+  const [phase, setPhase] = useState<UpdatePhase>("offer")
   const [progress, setProgress] = useState<UpdaterProgress | null>(null)
   const [toastOpen, setToastOpen] = useState(false)
   const toastOpenRef = useRef(false)
   const downloading = useRef(false)
   const cancelled = useRef(false)
+  const staged = useRef<string | undefined>(undefined)
   const { loading: settingsLoading } = useSettings()
   const [autoupdate] = useSetting("autoupdate")
   const [lastCheck, setLastCheck] = useSetting("last_update_check", { silent: true })
+  const [rollbackSeen, setRollbackSeen] = useSetting("update_rollback_seen", { silent: true })
 
   useEffect(() => {
     if (isWebMode()) return
     const offProgress = updater.onProgress(setProgress)
-    const offDownloaded = updater.onDownloaded(() => setPhase("ready"))
+    const offDownloaded = updater.onDownloaded(e => {
+      staged.current = e?.new_version || staged.current
+      setPhase("ready")
+    })
     return () => {
       offProgress()
       offDownloaded()
@@ -50,7 +53,7 @@ export const UpdaterProvider = ({ children }: { children: ReactNode }) => {
       try {
         const res = options?.silent ? await updater.checkForUpdate() : await updater.checkNow()
         setResult(res)
-        if (!downloading.current) setPhase("offer")
+        if (!downloading.current) setPhase(p => phaseAfterCheck(p, res?.new_version, staged.current))
         await setLastCheck(Date.now().toString())
         return res
       } catch (e) {
@@ -109,6 +112,7 @@ export const UpdaterProvider = ({ children }: { children: ReactNode }) => {
       setPhase("downloading")
       showToast(result?.new_version)
       await updater.downloadUpdate()
+      staged.current = result?.new_version
       setPhase("ready")
       showToast(result?.new_version)
     } catch (e) {
@@ -220,11 +224,24 @@ export const UpdaterProvider = ({ children }: { children: ReactNode }) => {
 
   const popup = useCallback(
     (version?: string) => {
-      if (!downloading.current) setPhase("offer")
+      if (!downloading.current) setPhase(p => phaseAfterCheck(p, version ?? newVersion, staged.current))
       showToast(version ?? newVersion)
     },
     [newVersion, showToast]
   )
+
+  useEffect(() => {
+    if (settingsLoading || isWebMode()) return
+    updater
+      .failedVersion()
+      .then(r => {
+        const v = rollbackToAnnounce(r?.version, rollbackSeen)
+        if (!v) return
+        toast.add({ title: t("update_rolled_back", { v }), description: t("update_rolled_back_hint"), type: "warning", timeout: 0 })
+        return setRollbackSeen(v)
+      })
+      .catch(() => {})
+  }, [settingsLoading, rollbackSeen, setRollbackSeen, t])
 
   const checkUpdateRef = useRef(checkUpdate)
   const popupRef = useRef(popup)

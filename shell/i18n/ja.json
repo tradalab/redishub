@@ -379,5 +379,7 @@
   "install_now": "再起動してインストール",
   "install_on_quit": "終了時にインストール",
   "update_on_quit_set": "RedisHub の終了時にアップデートをインストールします",
-  "skip_version": "このバージョンをスキップ"
+  "skip_version": "このバージョンをスキップ",
+  "update_rolled_back": "RedisHub {{v}} を起動できなかったため、以前のバージョンに戻しました",
+  "update_rolled_back_hint": "このバージョンは自動では提案されません。再度試すにはアップデートを確認するか、次のリリースをお待ちください。"
 }
