@@ -204,6 +204,10 @@ export interface UpdaterChannelInfo {
   available: string[];
 }
 
+export interface UpdaterRollback {
+  version: string;
+}
+
 export interface UpdaterProgress {
   version: string;
   done: number;
@@ -221,6 +225,7 @@ export const updater = {
   skipVersion: (params?: UpdaterSkipRequest) => scorix.invoke<void>("mod:updater:SkipVersion", params),
   setChannel: (params?: UpdaterChannelRequest) => scorix.invoke<void>("mod:updater:SetChannel", params),
   channel: () => scorix.invoke<UpdaterChannelInfo | null>("mod:updater:Channel"),
+  failedVersion: () => scorix.invoke<UpdaterRollback | null>("mod:updater:FailedVersion"),
   onProgress: (cb: (e: UpdaterProgress) => void) => scorix.on("mod:updater:progress", cb),
   onDownloaded: (cb: (e: UpdaterResult) => void) => scorix.on("mod:updater:downloaded", cb),
 };
