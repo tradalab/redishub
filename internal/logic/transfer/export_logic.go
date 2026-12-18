@@ -43,7 +43,7 @@ func NewExportLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ExportLogi
 // Desktop: the server opens the save dialog itself, so a client can never name the path it
 // writes to. Web: there is no dialog on this host, so the file goes to the browser in chunks.
 func (l *ExportLogic) Export(req *types.TransferExportReq, out app.Sink[types.TransferProgressEvent]) error {
-	cli, err := l.svcCtx.RedisManager.Get(req.ConnectionId, int(req.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, req.ConnectionId, int(req.DatabaseIndex))
 	if err != nil {
 		return err
 	}

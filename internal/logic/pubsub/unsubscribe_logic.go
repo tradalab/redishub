@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/redis/go-redis/v9"
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
 )
@@ -22,44 +23,39 @@ func NewUnsubscribeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Unsub
 }
 
 func (l *UnsubscribeLogic) Unsubscribe(params *types.PubSubSubscribeReq) (*types.Empty, error) {
-	c, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	c, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}
 
-	c.PubSubMu.Lock()
-	defer c.PubSubMu.Unlock()
-
-	if c.PubSub != nil {
+	err = c.WithPubSub(svc.CallerKey(l.ctx), false, func(ps *redis.PubSub) error {
 		if len(params.Channels) == 0 {
-			err = c.PubSub.Unsubscribe(context.Background())
-			_ = c.PubSub.PUnsubscribe(context.Background())
-		} else {
-			var exact []string
-			var pattern []string
-
-			for _, ch := range params.Channels {
-				if strings.ContainsAny(ch, "*?") {
-					pattern = append(pattern, ch)
-				} else {
-					exact = append(exact, ch)
-				}
-			}
-
-			if len(exact) > 0 {
-				err = c.PubSub.Unsubscribe(context.Background(), exact...)
-			}
-			if len(pattern) > 0 {
-				errPattern := c.PubSub.PUnsubscribe(context.Background(), pattern...)
-				if err == nil {
-					err = errPattern
-				}
+			err := ps.Unsubscribe(context.Background())
+			_ = ps.PUnsubscribe(context.Background())
+			return err
+		}
+		var exact []string
+		var pattern []string
+		for _, ch := range params.Channels {
+			if strings.ContainsAny(ch, "*?") {
+				pattern = append(pattern, ch)
+			} else {
+				exact = append(exact, ch)
 			}
 		}
-
-		if err != nil {
-			return nil, err
+		var err error
+		if len(exact) > 0 {
+			err = ps.Unsubscribe(context.Background(), exact...)
 		}
+		if len(pattern) > 0 {
+			if errPattern := ps.PUnsubscribe(context.Background(), pattern...); err == nil {
+				err = errPattern
+			}
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return &types.Empty{}, nil

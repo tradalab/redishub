@@ -16,6 +16,11 @@ import { CommandContext } from "@/lib/command/types"
 import { cn } from "@/lib/utils"
 import { v7 as uuidv7 } from "uuid"
 import { ConnectionStateDot } from "@/app/_components/connection/connection-state-dot"
+import { useCredentialPrompt } from "@/app/_components/credential/credential.provider"
+import { useDeniedText, useStepUp } from "@/hooks/use-auth-errors"
+import { useConnectionList } from "@/hooks/api/connection.api"
+import { credentialsRequiredFor, stepUpOf } from "@/lib/auth-errors"
+import { consoleDbAfter, consolePrompt } from "@/lib/command/console-db"
 
 let middlewareRegistered = false
 if (!middlewareRegistered) {
@@ -70,9 +75,24 @@ export function ConnectionDetailTabConsole({ connectionId, databaseIdx }: { conn
 
   const { addHistory, getHistoryForConnection } = useCommandStore()
 
+  const sessionRef = useRef(uuidv7())
+  const sessionDbRef = useRef({ scope: "", db: databaseIdx })
   const readOnly = useReadOnly(connectionId)
   const readOnlyRef = useRef(readOnly)
   readOnlyRef.current = readOnly
+
+  const stepUp = useStepUp()
+  const stepUpRef = useRef(stepUp)
+  stepUpRef.current = stepUp
+  const deniedText = useDeniedText()
+  const deniedTextRef = useRef(deniedText)
+  deniedTextRef.current = deniedText
+  const { ask: askCredential } = useCredentialPrompt()
+  const { data: connections = [] } = useConnectionList()
+  const connectionName = connections.find(c => c.id === connectionId)?.name ?? connectionId
+  const askCredentialHere = () => askCredential({ id: connectionId, name: connectionName })
+  const askCredentialRef = useRef(askCredentialHere)
+  askCredentialRef.current = askCredentialHere
 
   const [acState, setAcState] = useState({ open: false, x: 0, y: 0, direction: "down" as "up" | "down", query: "", index: 0, list: [] as Suggestion[] })
   const acRef = useRef(acState)
@@ -96,9 +116,11 @@ export function ConnectionDetailTabConsole({ connectionId, databaseIdx }: { conn
       .reverse()
     let historyIndex = currentHistory.length
 
-    const prompt = `db${databaseIdx}> `
+    const scope = `${connectionId}:${databaseIdx}`
+    if (sessionDbRef.current.scope !== scope) sessionDbRef.current = { scope, db: databaseIdx }
+    let db = sessionDbRef.current.db
     const termPrompt = () => {
-      termRef.current?.write(prompt)
+      termRef.current?.write(consolePrompt(db))
     }
 
     const replaceInput = (text: string) => {
@@ -173,7 +195,7 @@ export function ConnectionDetailTabConsole({ connectionId, databaseIdx }: { conn
         try {
           const { keys } = await client.searchKeys({
             connection_id: connectionId,
-            database_index: databaseIdx,
+            database_index: db,
             prefix: query,
             count: 20,
             cursor: "",
@@ -236,13 +258,32 @@ export function ConnectionDetailTabConsole({ connectionId, databaseIdx }: { conn
           },
           connectionId,
           databaseIdx,
+          session: sessionRef.current,
           readOnly: readOnlyRef.current,
         }
 
         const res = await defaultEngine.execute(ctx)
+        db = consoleDbAfter(db, databaseIdx, commandName, ctx.parsed.args, res)
+        sessionDbRef.current.db = db
         await termRef.current?.write("\r\n")
+        if (res.sessionEndedOnDb !== undefined) {
+          await termRef.current?.writeln(`\x1b[33m${t("console_session_ended", { db: res.sessionEndedOnDb })}\x1b[0m`)
+        }
 
-        if (res.status === "error") {
+        const denied = res.status === "error" ? deniedTextRef.current(res.error) : null
+        if (denied) {
+          await termRef.current?.writeln(`\x1b[31m${denied}\x1b[0m`)
+        } else if (res.status === "error" && stepUpOf(res.error)) {
+          const ask = stepUpOf(res.error)
+          const minutes = ask?.maxAgeMinutes ?? 0
+          const why = ask?.protected
+            ? minutes
+              ? t("console_step_up_protected", { command: commandName, minutes })
+              : t("console_step_up_protected_now", { command: commandName })
+            : t("console_step_up", { command: commandName })
+          await termRef.current?.writeln(`\x1b[33m${why}\x1b[0m`)
+          stepUpRef.current(res.error)
+        } else if (res.status === "error") {
           await termRef.current?.writeln(res.stderr || "Unknown error")
         } else if (res.status === "cancelled") {
           await termRef.current?.writeln(`\x1b[33m(cancelled)\x1b[0m`)
@@ -288,7 +329,16 @@ export function ConnectionDetailTabConsole({ connectionId, databaseIdx }: { conn
       fitAddon.fit()
 
       try {
-        await client.consoleConnect({ connection_id: connectionId, database_index: databaseIdx })
+        const open = () => client.consoleConnect({ connection_id: connectionId, database_index: databaseIdx })
+        try {
+          await open()
+        } catch (e) {
+          if (!credentialsRequiredFor(e)) throw e
+          term.writeln(`\x1b[33m${t("credential_required_title")}\x1b[0m`)
+          if (!(await askCredentialRef.current())) throw e
+          if (disposed) return
+          await open()
+        }
         if (disposed) return
         term?.writeln("\x1b[32mRedis Console Ready\x1b[0m")
         termPrompt()

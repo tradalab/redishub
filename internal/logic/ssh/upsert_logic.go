@@ -10,6 +10,7 @@ import (
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
 	"github.com/tradalab/scorix/netx"
+	"github.com/tradalab/scorix/redact"
 )
 
 type UpsertLogic struct {
@@ -54,15 +55,10 @@ func (l *UpsertLogic) Upsert(params *types.SshReq) (*types.UpsertRes, error) {
 	s.Kind = params.Kind
 	s.Timeout = params.Timeout
 
-	if isNew || params.Password != "" {
-		s.Password = params.Password
-	}
-	if isNew || params.PrivateKey != "" {
-		s.PrivateKey = params.PrivateKey
-	}
-	if isNew || params.Passphrase != "" {
-		s.Passphrase = params.Passphrase
-	}
+	redact.KeepString(&params.Password, s.Password)
+	redact.KeepString(&params.PrivateKey, s.PrivateKey)
+	redact.KeepString(&params.Passphrase, s.Passphrase)
+	s.Password, s.PrivateKey, s.Passphrase = params.Password, params.PrivateKey, params.Passphrase
 
 	if isNew {
 		if _, err := l.svcCtx.SshModel.Insert(l.ctx, s); err != nil {

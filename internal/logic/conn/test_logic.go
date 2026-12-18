@@ -7,6 +7,7 @@ import (
 	"github.com/tradalab/rdms/internal/model"
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
+	"github.com/tradalab/scorix/redact"
 )
 
 type TestLogic struct {
@@ -37,7 +38,7 @@ func (l *TestLogic) Test(params *types.ConnectionReq) (*types.Empty, error) {
 		Password:         params.Password,
 		AddrMapping:      params.AddrMapping,
 		ExecTimeout:      params.ExecTimeout,
-		DialTimeout:      params.DialTimeout,
+		DialTimeout:      svc.DialTimeoutOrDefault(params.DialTimeout),
 		KeySize:          params.KeySize,
 		SshEnable:        bToI(params.SshEnable),
 		ProxyEnable:      bToI(params.ProxyEnable),
@@ -46,12 +47,8 @@ func (l *TestLogic) Test(params *types.ConnectionReq) (*types.Empty, error) {
 
 	if params.Id != "" && (params.Password == "" || params.SentinelPassword == "") {
 		if existing, err := l.svcCtx.ConnectionModel.FindOne(l.ctx, params.Id); err == nil {
-			if params.Password == "" {
-				conn.Password = existing.Password
-			}
-			if params.SentinelPassword == "" {
-				conn.SentinelPassword = existing.SentinelPassword
-			}
+			redact.KeepString(&conn.Password, existing.Password)
+			redact.KeepString(&conn.SentinelPassword, existing.SentinelPassword)
 		}
 	}
 

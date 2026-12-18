@@ -2,7 +2,6 @@ package svc
 
 import (
 	"context"
-	"net"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,17 +18,20 @@ type Client struct {
 	Proxy         *model.Proxy
 	Tls           *model.Tls
 	DbIdx         int
-	PubSub        *redis.PubSub
-	PubSubActive  bool
-	PubSubMu      sync.Mutex
-	MonitorConn   net.Conn
-	MonitorCancel context.CancelFunc
-	MonitorActive bool
-	MonitorMu     sync.Mutex
+	pubSubs       map[string]*pubSubSlot
+	pubSubMu      sync.Mutex
+	monitors      map[string]*monitorSlot
+	monitorMu     sync.Mutex
 	ReadOnly      atomic.Bool
 	writeCmds     map[string]struct{}
+	readCmds      map[string]struct{}
+	dangerousCmds map[string]struct{}
 	route         *netx.Route
 	stopBeat      context.CancelFunc
+	owner         string
+	consolesMu    sync.Mutex
+	consoles      map[string]*ConsoleSession
+	endedConsoles map[string]struct{}
 }
 
 func NewClient(rdb redis.UniversalClient, cfg *model.Connection, ssh *model.Ssh, proxy *model.Proxy, tls *model.Tls, dbIdx int) *Client {
@@ -37,24 +39,12 @@ func NewClient(rdb redis.UniversalClient, cfg *model.Connection, ssh *model.Ssh,
 }
 
 func (c *Client) closeStreams() {
-	c.MonitorMu.Lock()
-	if c.MonitorCancel != nil {
-		c.MonitorCancel()
-		c.MonitorCancel = nil
-	}
-	c.MonitorActive = false
-	c.MonitorMu.Unlock()
-
-	c.PubSubMu.Lock()
-	if c.PubSub != nil {
-		_ = c.PubSub.Close()
-		c.PubSub = nil
-	}
-	c.PubSubActive = false
-	c.PubSubMu.Unlock()
+	c.StopAllMonitors()
+	c.closePubSubs()
 }
 
 func (c *Client) close() {
+	c.closeConsoles("")
 	if c.stopBeat != nil {
 		c.stopBeat()
 	}

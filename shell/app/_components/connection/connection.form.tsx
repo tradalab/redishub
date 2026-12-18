@@ -47,8 +47,10 @@ const connectionSchema = z
     tls_enable: z.boolean().default(false),
     tls_id: z.string().nullish(),
     read_only: z.boolean().default(false),
+    protected: z.boolean().default(false),
     color: z.string().optional(),
     tags: z.array(z.string()).optional(),
+    credential_mode: z.string().optional(),
   })
   .refine(
     data => {
@@ -147,6 +149,8 @@ const connectionSchema = z
 type FormValues = z.input<typeof connectionSchema>
 type FormOutput = z.output<typeof connectionSchema>
 
+const GLOBAL_ADMIN_TABS = new Set(["conn-proxy-form", "conn-tls-form", "conn-ssh-tunnel-form"])
+
 export interface PendingState {
   save: boolean
   test: boolean
@@ -160,9 +164,10 @@ export interface ConnectionFormRef {
 interface Props {
   connection?: Partial<ConnectionDO>
   onPendingChange?: (p: PendingState) => void
+  adminEverywhere: boolean
 }
 
-export const ConnectionForm = forwardRef<ConnectionFormRef, Props>(({ connection, onPendingChange }, ref) => {
+export const ConnectionForm = forwardRef<ConnectionFormRef, Props>(({ connection, onPendingChange, adminEverywhere }, ref) => {
   const { t } = useTranslation()
 
   const { mode, ...rest } = connection || {}
@@ -313,7 +318,7 @@ export const ConnectionForm = forwardRef<ConnectionFormRef, Props>(({ connection
                 hasError: hasSshError,
                 content: <ConnectionSshTunnelForm form={form} />,
               },
-            ]}
+            ].filter(item => adminEverywhere || !GLOBAL_ADMIN_TABS.has(item.key))}
           />
         </div>
       </form>

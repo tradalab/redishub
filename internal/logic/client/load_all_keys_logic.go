@@ -23,7 +23,7 @@ func NewLoadAllKeysLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LoadA
 }
 
 func (l *LoadAllKeysLogic) LoadAllKeys(params *types.ClientLoadAllKeysReq) (*types.ClientLoadAllKeysRes, error) {
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

@@ -27,8 +27,17 @@ func (l *ReorderLogic) Reorder(params *types.ConnectionReorderReq) (*types.Empty
 			return nil, err
 		}
 	}
+	moved, err := l.svcCtx.ConnectionModel.FindMany(l.ctx, params.Ids)
+	if err != nil {
+		return nil, err
+	}
 	if err := l.svcCtx.ConnectionModel.Reorder(l.ctx, params.GroupId, params.Ids); err != nil {
 		return nil, err
+	}
+	for _, c := range moved {
+		if err := l.svcCtx.PlaceConnection(l.ctx, c.ID, c.GroupID, params.GroupId); err != nil {
+			return nil, err
+		}
 	}
 	return new(types.Empty), nil
 }

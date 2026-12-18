@@ -21,7 +21,7 @@ func NewPublishLogic(ctx context.Context, svcCtx *svc.ServiceContext) *PublishLo
 }
 
 func (l *PublishLogic) Publish(params *types.PubSubPublishReq) (*types.Empty, error) {
-	c, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	c, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

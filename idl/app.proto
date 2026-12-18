@@ -4,6 +4,44 @@ package rdms;
 
 import "scorix/v1/annotations.proto";
 
+// Roles a person holds everywhere, or on one connection or connection group through a grant.
+// admin is the superuser: it passes every check, and each use of it is audited. owner is the
+// role to grant on one connection or group; auditor and operator give account and audit work
+// without the superuser.
+option (scorix.v1.roles) = {
+  role: {
+    name: "read"
+    permissions: ["connection.read", "scorix.tokens.own", "scorix.store.read"]
+    description: "Opens the connections it is granted, reads keys, runs read-only console commands, sees memory"
+  }
+  role: {
+    name: "write"
+    permissions: ["connection.read", "connection.write", "scorix.tokens.own", "scorix.store.read"]
+    description: "Also adds, edits and deletes keys, imports, and runs writing console commands outside @dangerous"
+  }
+  role: {
+    name: "owner"
+    permissions: ["connection.read", "connection.write", "connection.admin", "scorix.tokens.own", "scorix.store.read"]
+    description: "Also edits and shares the connection, protects it, watches monitor and slowlog, and runs @dangerous commands; grant it on one connection or group"
+  }
+  role: {
+    name: "auditor"
+    permissions: ["connection.read", "scorix.audit.read", "scorix.directory.read", "scorix.tokens.own", "scorix.store.read"]
+    description: "Reads what read reads, the audit log and the directory of users and teams, and changes nothing"
+  }
+  role: {
+    name: "operator"
+    permissions: ["connection.read", "scorix.users.manage", "scorix.sessions.revoke", "scorix.audit.read", "scorix.tokens.own", "scorix.directory.read", "scorix.store.read"]
+    description: "Help desk: what read reads, plus users, their sessions and tokens, the audit log and the directory; grants no role"
+  }
+  role: {
+    name: "admin"
+    permissions: ["connection.read", "connection.write", "connection.admin", "scorix.users.manage", "scorix.roles.grant", "scorix.sessions.revoke", "scorix.audit.read", "scorix.tokens.own", "scorix.directory.read", "scorix.store.read", "scorix.store.write"]
+    description: "Superuser: everything, including users, teams, roles and grants, SSH, TLS and proxy profiles"
+  }
+  superuser: "admin"
+};
+
 message Empty {}
 
 message ConnectionReq {
@@ -16,10 +54,10 @@ message ConnectionReq {
   string addrs              = 7;
   string sentinel_master    = 8;
   string sentinel_username  = 9;
-  string sentinel_password  = 10;
+  string sentinel_password  = 10 [(scorix.v1.field) = { write_only: true class: SECRET }];
   string sock               = 11;
   string username           = 12;
-  string password           = 13;
+  string password           = 13 [(scorix.v1.field) = { write_only: true class: SECRET }];
   string addr_mapping       = 14;
   int64  exec_timeout       = 15;
   int64  dial_timeout       = 16;
@@ -39,6 +77,15 @@ message ConnectionReq {
   string color              = 30;
   repeated string tags      = 31;
   int32  sort_order         = 32;
+  // credential_mode is shared, where everyone granted the connection signs in to Redis with
+  // username and password above, or per_user, where each person stores their own through
+  // credential:save. Empty reads as shared.
+  string credential_mode    = 33;
+  // protected keeps the strict rules on this connection: every @dangerous command, scripts
+  // included, needs connection.admin, and the destructive ones a sign-in within the last 5
+  // minutes. Unprotected, EVAL, EVALSHA, FCALL, SCRIPT LOAD and FUNCTION LOAD need only
+  // connection.write and nothing asks for a recent sign-in.
+  bool   protected          = 34;
 }
 
 message SshReq {
@@ -47,9 +94,9 @@ message SshReq {
   int32  port        = 3;
   string username    = 4;
   string kind        = 5;
-  string password    = 6;
-  string private_key = 7;
-  string passphrase  = 8;
+  string password    = 6 [(scorix.v1.field) = { write_only: true class: SECRET }];
+  string private_key = 7 [(scorix.v1.field) = { write_only: true class: SECRET }];
+  string passphrase  = 8 [(scorix.v1.field) = { write_only: true class: SECRET }];
   int64  timeout     = 9;
   // host_key is the bastion's public key in authorized_keys form, pinned once the user confirmed its
   // fingerprint. Not a secret, so List returns it. Empty means no key is trusted yet.
@@ -70,7 +117,7 @@ message TlsReq {
   bool   client_auth = 6;
   string ca_cert     = 7;
   string cert        = 8;
-  string key         = 9;
+  string key         = 9 [(scorix.v1.field) = { write_only: true class: SECRET }];
 }
 
 message ProxyReq {
@@ -79,7 +126,7 @@ message ProxyReq {
   string host     = 3;
   int32  port     = 4;
   string username = 5;
-  string password = 6;
+  string password = 6 [(scorix.v1.field) = { write_only: true class: SECRET }];
 }
 
 message ClientConnectReq {
@@ -173,14 +220,14 @@ message ClientKeyCreateReq {
   string key            = 3;
   string kind           = 4;
   int64  ttl            = 5;
-  string value_string   = 6;
-  string value_json     = 7;
-  repeated string value_list = 8;
-  repeated KeyValue value_hash = 9;
-  repeated string value_set = 10;
-  repeated ZMember value_zset = 11;
-  StreamValue value_stream = 12;
-  string value_graph = 13;
+  string value_string   = 6 [(scorix.v1.field) = { class: SECRET }];
+  string value_json     = 7 [(scorix.v1.field) = { class: SECRET }];
+  repeated string value_list = 8 [(scorix.v1.field) = { class: SECRET }];
+  repeated KeyValue value_hash = 9 [(scorix.v1.field) = { class: SECRET }];
+  repeated string value_set = 10 [(scorix.v1.field) = { class: SECRET }];
+  repeated ZMember value_zset = 11 [(scorix.v1.field) = { class: SECRET }];
+  StreamValue value_stream = 12 [(scorix.v1.field) = { class: SECRET }];
+  string value_graph = 13 [(scorix.v1.field) = { class: SECRET }];
 }
 
 message KeyValue {
@@ -223,7 +270,7 @@ message ClientKeyValueUpdateReq {
   int32  database_index = 2;
   string key            = 3;
   string kind           = 4;
-  string value          = 5;
+  string value          = 5 [(scorix.v1.field) = { class: SECRET }];
 }
 
 message ClientKeysMetadataReq {
@@ -274,6 +321,7 @@ message SearchPresetItem {
   string   key_type   = 5;
   int64    created_at = 6;
   int64    updated_at = 7;
+  bool     shared     = 8;
 }
 
 message SearchPresetListRes {
@@ -286,6 +334,36 @@ message SearchPresetUpsertReq {
   repeated KeyFilter filters = 3;
   bool     match_all = 4;
   string   key_type  = 5;
+  bool     shared    = 6;
+}
+
+message UserConnectionItem {
+  string connection_id = 1;
+  bool   pinned        = 2;
+  int64  last_opened   = 3;
+}
+
+message UserConnectionListRes {
+  repeated UserConnectionItem items = 1;
+}
+
+message UserConnectionPinReq {
+  string connection_id = 1;
+  bool   pinned        = 2;
+}
+
+message UserSettingItem {
+  string name  = 1;
+  string value = 2;
+}
+
+message UserSettingListRes {
+  repeated UserSettingItem items = 1;
+}
+
+message UserSettingSetReq {
+  string name  = 1;
+  string value = 2;
 }
 
 message ClientKeysSearchEvent {
@@ -438,7 +516,7 @@ message KeyListItemDelReq {
   int32  database_index = 2;
   string key            = 3;
   int64  index          = 4;
-  string value          = 5;
+  string value          = 5 [(scorix.v1.field) = { class: SECRET }];
 }
 
 message KeyLoadReq {
@@ -453,7 +531,7 @@ message KeySetMemberDelReq {
   string connection_id  = 1;
   int32  database_index = 2;
   string key            = 3;
-  string member         = 4;
+  string member         = 4 [(scorix.v1.field) = { class: SECRET }];
 }
 
 message KeyStreamEntryDelReq {
@@ -467,7 +545,7 @@ message KeyZSetMemberDelReq {
   string connection_id  = 1;
   int32  database_index = 2;
   string key            = 3;
-  string member         = 4;
+  string member         = 4 [(scorix.v1.field) = { class: SECRET }];
 }
 
 message KeyHashFieldUpdateReq {
@@ -476,7 +554,7 @@ message KeyHashFieldUpdateReq {
   string key            = 3;
   string field          = 4; // current field name (identity)
   string new_field      = 5; // new field name (== field when unchanged)
-  string value          = 6;
+  string value          = 6 [(scorix.v1.field) = { class: SECRET }];
 }
 
 message KeyListItemUpdateReq {
@@ -484,24 +562,24 @@ message KeyListItemUpdateReq {
   int32  database_index = 2;
   string key            = 3;
   int64  index          = 4;
-  string old_value      = 5; // optimistic guard against concurrent edits
-  string value          = 6; // new value
+  string old_value      = 5 [(scorix.v1.field) = { class: SECRET }]; // optimistic guard against concurrent edits
+  string value          = 6 [(scorix.v1.field) = { class: SECRET }]; // new value
 }
 
 message KeySetMemberUpdateReq {
   string connection_id  = 1;
   int32  database_index = 2;
   string key            = 3;
-  string member         = 4; // current member
-  string new_member     = 5; // new member value (rename)
+  string member         = 4 [(scorix.v1.field) = { class: SECRET }]; // current member
+  string new_member     = 5 [(scorix.v1.field) = { class: SECRET }]; // new member value (rename)
 }
 
 message KeyZSetMemberUpdateReq {
   string connection_id  = 1;
   int32  database_index = 2;
   string key            = 3;
-  string member         = 4; // current member (identity)
-  string new_member     = 5; // new member (== member when unchanged)
+  string member         = 4 [(scorix.v1.field) = { class: SECRET }]; // current member (identity)
+  string new_member     = 5 [(scorix.v1.field) = { class: SECRET }]; // new member (== member when unchanged)
   double score          = 6;
 }
 
@@ -524,7 +602,7 @@ message PubSubPublishReq {
   string connection_id  = 1;
   int32  database_index = 2;
   string channel        = 3;
-  string message        = 4;
+  string message        = 4 [(scorix.v1.field) = { class: SECRET }];
 }
 
 message MonitorMessageEvent {
@@ -562,119 +640,301 @@ message ConsoleInputEvent {
   string connection_id  = 1;
   int32  database_index = 2;
   string id             = 3;
-  string command        = 4;
+  // command may carry values and credentials (SET, AUTH), so logs and audit records drop it.
+  string command        = 4 [(scorix.v1.field) = { class: SECRET }];
+  // session names one console, such as a tab. With it, MULTI, EXEC, DISCARD, WATCH, UNWATCH and
+  // SELECT run on a Redis connection kept for that console alone; without it they are refused.
+  string session        = 5;
 }
 
 message ConsoleOutputEvent {
-  string connection_id = 1;
-  string id            = 2;
-  string stdout        = 3;
-  string stderr        = 4;
+  string connection_id  = 1;
+  string id             = 2;
+  string stdout         = 3;
+  string stderr         = 4;
+  // session_ended says the console's own session went idle or closed since its last command, so
+  // this command ran on the tab's database, database_index, and the prompt goes back to it.
+  bool   session_ended  = 5;
+  int32  database_index = 6;
 }
 
 service client {
-  rpc Connect(ClientConnectReq) returns (Empty);
-  rpc ConsoleConnect(ClientConnectReq) returns (Empty);
-  rpc Disconnect(ClientDisconnectReq) returns (Empty);
-  rpc General(ClientGeneralReq) returns (ClientGeneralRes);
-  rpc GetSlowQuery(ClientGetSlowQueryReq) returns (ClientGetSlowQueryRes);
-  rpc LoadAllKeys(ClientLoadAllKeysReq) returns (ClientLoadAllKeysRes);
-  rpc LoadKeyDetail(ClientLoadKeyDetailReq) returns (ClientLoadKeyDetailRes);
-  rpc LoadKeyValuePage(ClientLoadKeyValuePageReq) returns (ClientLoadKeyValuePageRes);
-  rpc KeyCreate(ClientKeyCreateReq) returns (Empty);
-  rpc KeyDelete(ClientKeyDeleteReq) returns (Empty);
-  rpc KeyNameUpdate(ClientKeyNameUpdateReq) returns (Empty);
-  rpc KeyTtlUpdate(ClientKeyTtlUpdateReq) returns (Empty);
-  rpc KeyValueUpdate(ClientKeyValueUpdateReq) returns (Empty);
-  rpc KeysMetadata(ClientKeysMetadataReq) returns (ClientKeysMetadataRes);
-  rpc KeysDeleteByPrefix(ClientKeysDeleteByPrefixReq) returns (stream ClientKeysDeleteProgressEvent);
-  rpc KeysScanByPrefix(ClientKeysDeleteByPrefixReq) returns (ClientKeysScanByPrefixRes);
-  rpc KeysSearch(ClientKeysSearchReq) returns (stream ClientKeysSearchEvent);
-  rpc SearchKeys(ClientSearchKeysReq) returns (ClientSearchKeysRes);
-  rpc SetReadOnly(ClientSetReadOnlyReq) returns (Empty);
-  rpc States(Empty) returns (ClientStatesRes);
-  rpc Probe(ClientProbeReq) returns (Empty);
+  rpc Connect(ClientConnectReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc ConsoleConnect(ClientConnectReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc Disconnect(ClientDisconnectReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc General(ClientGeneralReq) returns (ClientGeneralRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc GetSlowQuery(ClientGetSlowQueryReq) returns (ClientGetSlowQueryRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" resource: "connection:{connection_id}" };
+  }
+  rpc LoadAllKeys(ClientLoadAllKeysReq) returns (ClientLoadAllKeysRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc LoadKeyDetail(ClientLoadKeyDetailReq) returns (ClientLoadKeyDetailRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc LoadKeyValuePage(ClientLoadKeyValuePageReq) returns (ClientLoadKeyValuePageRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc KeyCreate(ClientKeyCreateReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc KeyDelete(ClientKeyDeleteReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc KeyNameUpdate(ClientKeyNameUpdateReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc KeyTtlUpdate(ClientKeyTtlUpdateReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc KeyValueUpdate(ClientKeyValueUpdateReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc KeysMetadata(ClientKeysMetadataReq) returns (ClientKeysMetadataRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  // KeysDeleteByPrefix on a protected connection also needs a sign-in within the last 5 minutes,
+  // else step_up_required with details max_age and login.
+  rpc KeysDeleteByPrefix(ClientKeysDeleteByPrefixReq) returns (stream ClientKeysDeleteProgressEvent) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.admin" resource: "connection:{connection_id}" };
+  }
+  rpc KeysScanByPrefix(ClientKeysDeleteByPrefixReq) returns (ClientKeysScanByPrefixRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc KeysSearch(ClientKeysSearchReq) returns (stream ClientKeysSearchEvent) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc SearchKeys(ClientSearchKeysReq) returns (ClientSearchKeysRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc SetReadOnly(ClientSetReadOnlyReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.admin" resource: "connection:{connection_id}" };
+  }
+  rpc States(Empty) returns (ClientStatesRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource_list: "connection:{connection_id}" };
+  }
+  rpc Probe(ClientProbeReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.read" resource: "connection:{connection_id}" audit: false };
+  }
+  // State reaches only the frontends whose caller may read the connection.
   rpc State(ClientStateEvent) returns (Empty) {
-    option (scorix.v1.event) = {};
+    option (scorix.v1.event) = { permission: "connection.read" resource: "connection:{connection_id}" };
   }
 }
 
 service conn {
-  rpc Test(ConnectionReq) returns (Empty);
+  rpc Test(ConnectionReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" };
+  }
 }
 
+// A preset belongs to its author, or to everyone when shared. Anyone who reads a connection
+// keeps their own; only a global connection.write creates, changes or deletes a shared one.
 service preset {
-  rpc List(Empty) returns (SearchPresetListRes);
-  rpc Upsert(SearchPresetUpsertReq) returns (UpsertRes);
-  rpc Delete(IdReq) returns (Empty);
+  rpc List(Empty) returns (SearchPresetListRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource_list: "connection" filter_in_handler: true };
+  }
+  rpc Upsert(SearchPresetUpsertReq) returns (UpsertRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.read" resource_list: "connection" filter_in_handler: true };
+  }
+  rpc Delete(IdReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.read" resource_list: "connection" filter_in_handler: true };
+  }
+}
+
+// The caller's own pins and recent opens; client:connect records the open.
+service pin {
+  rpc List(Empty) returns (UserConnectionListRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource_list: "connection" filter_in_handler: true };
+  }
+  rpc Set(UserConnectionPinReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.read" resource: "connection:{connection_id}" audit: false };
+  }
+}
+
+// The caller's own UI settings in web mode; the desktop keeps them in the store module.
+service prefs {
+  rpc List(Empty) returns (UserSettingListRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource_list: "connection" filter_in_handler: true };
+  }
+  rpc Set(UserSettingSetReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.read" resource_list: "connection" filter_in_handler: true audit: false };
+  }
 }
 
 service key {
-  rpc HashFieldDel(KeyHashFieldDelReq) returns (Empty);
-  rpc HashFieldUpdate(KeyHashFieldUpdateReq) returns (Empty);
-  rpc ListItemDel(KeyListItemDelReq) returns (Empty);
-  rpc ListItemUpdate(KeyListItemUpdateReq) returns (Empty);
-  rpc Load(KeyLoadReq) returns (KeyLoadRes);
-  rpc SetMemberDel(KeySetMemberDelReq) returns (Empty);
-  rpc SetMemberUpdate(KeySetMemberUpdateReq) returns (Empty);
-  rpc StreamEntryDel(KeyStreamEntryDelReq) returns (Empty);
-  rpc ZSetMemberDel(KeyZSetMemberDelReq) returns (Empty);
-  rpc ZSetMemberUpdate(KeyZSetMemberUpdateReq) returns (Empty);
+  rpc HashFieldDel(KeyHashFieldDelReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc HashFieldUpdate(KeyHashFieldUpdateReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc ListItemDel(KeyListItemDelReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc ListItemUpdate(KeyListItemUpdateReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc Load(KeyLoadReq) returns (KeyLoadRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc SetMemberDel(KeySetMemberDelReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc SetMemberUpdate(KeySetMemberUpdateReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc StreamEntryDel(KeyStreamEntryDelReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc ZSetMemberDel(KeyZSetMemberDelReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc ZSetMemberUpdate(KeyZSetMemberUpdateReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
 }
 
+// MONITOR shows every command anyone runs on the server, values included, so it needs
+// connection.admin like any other @dangerous command. Each caller has their own monitor, and a
+// running one closes once its caller no longer holds connection.admin (checked every 30s).
 service monitor {
-  rpc Start(MonitorReq) returns (stream MonitorFrame);
-  rpc Stop(MonitorReq) returns (Empty);
-  rpc Status(MonitorReq) returns (MonitorStatusRes);
+  rpc Start(MonitorReq) returns (stream MonitorFrame) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" resource: "connection:{connection_id}" audit: true };
+  }
+  rpc Stop(MonitorReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.admin" resource: "connection:{connection_id}" audit: false };
+  }
+  rpc Status(MonitorReq) returns (MonitorStatusRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
 }
 
 service pubsub {
-  rpc Stream(PubSubStreamReq) returns (stream PubsubMessageEvent);
-  rpc Subscribe(PubSubSubscribeReq) returns (Empty);
-  rpc Unsubscribe(PubSubSubscribeReq) returns (Empty);
-  rpc Publish(PubSubPublishReq) returns (Empty);
+  rpc Stream(PubSubStreamReq) returns (stream PubsubMessageEvent) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc Subscribe(PubSubSubscribeReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.read" resource: "connection:{connection_id}" audit: false };
+  }
+  rpc Unsubscribe(PubSubSubscribeReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.read" resource: "connection:{connection_id}" audit: false };
+  }
+  rpc Publish(PubSubPublishReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
 }
 
 service console {
-  rpc Exec(ConsoleInputEvent) returns (stream ConsoleOutputEvent);
+  // Exec runs a read-only command (COMMAND flag readonly) for anyone with connection.read, any
+  // other command only with connection.write, and a Redis @dangerous command only with
+  // connection.admin on the connection; else it fails with code denied and details permission
+  // and command. On a connection that is not protected, EVAL, EVALSHA, FCALL, SCRIPT LOAD and
+  // FUNCTION LOAD need only connection.write. On a protected connection FLUSHDB, FLUSHALL,
+  // CONFIG SET, SHUTDOWN, SWAPDB, SCRIPT FLUSH, SCRIPT LOAD, FUNCTION FLUSH, FUNCTION DELETE,
+  // FUNCTION LOAD, EVAL, EVALSHA, FCALL, REPLICAOF, SLAVEOF, ACL SETUSER, ACL DELUSER, DEBUG and
+  // MODULE LOAD also need a sign-in within the last 5 minutes, else step_up_required with details
+  // max_age and login. MULTI, EXEC, DISCARD, WATCH, UNWATCH and SELECT need connection.read and a
+  // session; they and every later command of that session run on its own Redis connection, closed
+  // after 5 idle minutes, on disconnect, or when the connection changes. A command that changes a
+  // connection in ways the console cannot follow (the SUBSCRIBE and UNSUBSCRIBE forms, MONITOR,
+  // AUTH, HELLO, RESET, QUIT, READONLY, READWRITE, CLIENT REPLY/SETNAME/TRACKING/CACHING/NO-EVICT/
+  // NO-TOUCH/SETINFO), or a transaction command without a session or on a cluster, fails first
+  // with code invalid and detail command, whatever the caller holds.
+  rpc Exec(ConsoleInputEvent) returns (stream ConsoleOutputEvent) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.read" resource: "connection:{connection_id}" audit: true };
+  }
 }
 
 service proxy {
-  rpc List(Empty) returns (ProxyListRes);
-  rpc Upsert(ProxyReq) returns (UpsertRes);
-  rpc Delete(IdReq) returns (Empty);
+  rpc List(Empty) returns (ProxyListRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" };
+  }
+  rpc Upsert(ProxyReq) returns (UpsertRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.admin" };
+  }
+  rpc Delete(IdReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.admin" };
+  }
 }
 
 service ssh {
-  rpc List(Empty) returns (SshListRes);
-  rpc Test(SshReq) returns (Empty);
-  rpc Upsert(SshReq) returns (UpsertRes);
-  rpc Trust(SshTrustReq) returns (Empty);
-  rpc Delete(IdReq) returns (Empty);
+  rpc List(Empty) returns (SshListRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" };
+  }
+  rpc Test(SshReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" };
+  }
+  rpc Upsert(SshReq) returns (UpsertRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.admin" };
+  }
+  rpc Trust(SshTrustReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.admin" };
+  }
+  rpc Delete(IdReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.admin" };
+  }
 }
 
 service tls {
-  rpc List(Empty) returns (TlsListRes);
-  rpc Upsert(TlsReq) returns (UpsertRes);
-  rpc Delete(IdReq) returns (Empty);
+  rpc List(Empty) returns (TlsListRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" };
+  }
+  rpc Upsert(TlsReq) returns (UpsertRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.admin" };
+  }
+  rpc Delete(IdReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.admin" };
+  }
 }
 
 service connection {
-  rpc List(Empty) returns (ConnectionListRes);
-  rpc Upsert(ConnectionReq) returns (UpsertRes);
-  rpc Delete(IdReq) returns (Empty);
-  rpc Reorder(ConnectionReorderReq) returns (Empty);
+  rpc List(Empty) returns (ConnectionListRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource_list: "connection" };
+  }
+  // Upsert creates a connection with connection.admin everywhere, and changes one with
+  // connection.admin on it. Moving it to another group or changing its SSH, TLS or proxy
+  // profile still needs connection.admin everywhere, and so does changing its address (mode,
+  // network, host, port, addrs, sock, sentinel master or username, addr_mapping) while a stored
+  // password stays in place untyped or the connection keeps per-user sign-ins.
+  rpc Upsert(ConnectionReq) returns (UpsertRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.admin" resource_list: "connection" filter_in_handler: true };
+  }
+  rpc Delete(IdReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.admin" resource: "connection:{id}" };
+  }
+  rpc Reorder(ConnectionReorderReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.admin" };
+  }
 }
 
 service system {
-  rpc Info(Empty) returns (SystemInfoRes);
+  rpc Info(Empty) returns (SystemInfoRes) {
+    option (scorix.v1.rpc) = { effect: READONLY anonymous: true };
+  }
 }
 
 service group {
-  rpc List(Empty) returns (GroupListRes);
-  rpc Upsert(GroupUpsertReq) returns (UpsertRes);
-  rpc Delete(IdReq) returns (Empty);
-  rpc Reorder(GroupReorderReq) returns (Empty);
+  rpc List(Empty) returns (GroupListRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource_list: "connection" filter_in_handler: true };
+  }
+  rpc Upsert(GroupUpsertReq) returns (UpsertRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.admin" };
+  }
+  rpc Delete(IdReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.admin" };
+  }
+  rpc Reorder(GroupReorderReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: IDEMPOTENT permission: "connection.admin" };
+  }
 }
 
 message AnalysisProfileReq {
@@ -758,14 +1018,16 @@ message AnalysisProfileEvent {
 }
 
 service analysis {
-  rpc Profile(AnalysisProfileReq) returns (stream AnalysisProfileEvent);
+  rpc Profile(AnalysisProfileReq) returns (stream AnalysisProfileEvent) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
 }
 
 message GraphQueryReq {
   string connection_id  = 1;
   int32  database_index = 2;
   string graph          = 3;
-  string query          = 4;
+  string query          = 4 [(scorix.v1.field) = { class: SECRET }];
 }
 
 message GraphNode {
@@ -809,8 +1071,12 @@ message GraphSchemaRes {
 }
 
 service graph {
-  rpc Query(GraphQueryReq) returns (GraphQueryRes);
-  rpc Schema(GraphSchemaReq) returns (GraphSchemaRes);
+  rpc Query(GraphQueryReq) returns (GraphQueryRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc Schema(GraphSchemaReq) returns (GraphSchemaRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
 }
 
 message TransferExportReq {
@@ -852,8 +1118,9 @@ message TransferInspectReq {
 }
 
 message TransferUploadReq {
-  string upload = 1; // empty starts a new file
-  string data   = 2; // base64
+  string upload        = 1; // empty starts a new file
+  string data          = 2 [(scorix.v1.field) = { class: SECRET }]; // base64
+  string connection_id = 3; // the connection the file is imported into
 }
 
 message TransferUploadRes {
@@ -884,9 +1151,107 @@ message TransferImportReq {
 }
 
 service transfer {
-  rpc Export(TransferExportReq) returns (stream TransferProgressEvent);
-  rpc SaveFile(TransferSaveFileReq) returns (TransferSaveFileRes);
-  rpc Inspect(TransferInspectReq) returns (TransferInspectRes);
-  rpc Import(TransferImportReq) returns (stream TransferProgressEvent);
-  rpc Upload(TransferUploadReq) returns (TransferUploadRes);
+  rpc Export(TransferExportReq) returns (stream TransferProgressEvent) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" audit: true };
+  }
+  rpc SaveFile(TransferSaveFileReq) returns (TransferSaveFileRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.read" audit: false };
+  }
+  rpc Inspect(TransferInspectReq) returns (TransferInspectRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc Import(TransferImportReq) returns (stream TransferProgressEvent) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" };
+  }
+  rpc Upload(TransferUploadReq) returns (TransferUploadRes) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.write" resource: "connection:{connection_id}" audit: false };
+  }
+}
+
+message CredentialReq {
+  string connection_id = 1;
+  string username      = 2;
+  string password      = 3 [(scorix.v1.field) = { write_only: true class: SECRET }];
+}
+
+message CredentialGetReq {
+  string connection_id = 1;
+}
+
+// credential keeps the caller's own Redis username and password for a per_user connection.
+// Nobody reads another person's: every rpc acts on the caller's row only.
+service credential {
+  rpc Get(CredentialGetReq) returns (CredentialReq) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc Save(CredentialReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: MUTATING permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+  rpc Delete(CredentialGetReq) returns (Empty) {
+    option (scorix.v1.rpc) = { effect: DESTRUCTIVE permission: "connection.read" resource: "connection:{connection_id}" };
+  }
+}
+
+message AccessWhoReq {
+  // resource_type is connection or connection_group.
+  string resource_type = 1;
+  string resource_id   = 2;
+}
+
+message AccessMember {
+  string id   = 1;
+  string name = 2;
+}
+
+message AccessHolder {
+  // subject_kind is user or team.
+  string subject_kind = 1;
+  string subject_id   = 2;
+  string name         = 3;
+  string role         = 4;
+  // via is resource (granted on it), group (on the connection group holding it), every (on
+  // every resource of its type) or global (a role everywhere).
+  string via          = 5;
+  string via_id       = 6;
+  string via_name     = 7;
+  // expires_at is RFC 3339, empty for no expiry.
+  string expires_at   = 8;
+  // members are the team's members, when subject_kind is team.
+  repeated AccessMember members = 9;
+}
+
+message AccessWhoRes {
+  repeated AccessHolder holders = 1;
+  // truncated is true when there were more people than one answer lists.
+  bool truncated = 2;
+}
+
+message AccessPeopleReq {
+  string resource_type = 1;
+  string resource_id   = 2;
+  // query matches the start of a login, an email or a team name.
+  string query         = 3;
+  int32  limit         = 4;
+}
+
+message AccessPerson {
+  // kind is user or team.
+  string kind = 1;
+  string id   = 2;
+  string name = 3;
+}
+
+message AccessPeopleRes {
+  repeated AccessPerson people = 1;
+}
+
+// access answers a sharing dialog: who reaches a connection or a group and how, and whom it can
+// be shared with. Both need connection.admin on that resource, which the owner role holds.
+service access {
+  rpc Who(AccessWhoReq) returns (AccessWhoRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" resource_list: "connection" filter_in_handler: true };
+  }
+  rpc People(AccessPeopleReq) returns (AccessPeopleRes) {
+    option (scorix.v1.rpc) = { effect: READONLY permission: "connection.admin" resource_list: "connection" filter_in_handler: true };
+  }
 }

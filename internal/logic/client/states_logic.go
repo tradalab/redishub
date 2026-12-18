@@ -20,5 +20,13 @@ func NewStatesLogic(ctx context.Context, svcCtx *svc.ServiceContext) *StatesLogi
 	}
 }
 func (l *StatesLogic) States(params *types.Empty) (*types.ClientStatesRes, error) {
-	return &types.ClientStatesRes{Items: l.svcCtx.RedisManager.States()}, nil
+	l.svcCtx.Watch(l.ctx)
+	visible := svc.Visible(l.ctx)
+	items := []types.ClientStateEvent{}
+	for _, st := range l.svcCtx.RedisManager.StatesFor(svc.CallerKey(l.ctx)) {
+		if visible(st.ConnectionId) {
+			items = append(items, st)
+		}
+	}
+	return &types.ClientStatesRes{Items: items}, nil
 }

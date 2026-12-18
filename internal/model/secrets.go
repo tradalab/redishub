@@ -27,6 +27,17 @@ func sshSecrets(c *Ssh) []*string               { return []*string{&c.Password, 
 func tlsSecrets(c *Tls) []*string               { return []*string{&c.Key} }
 func proxySecrets(c *Proxy) []*string           { return []*string{&c.Password} }
 
+func connectionCredentialSecrets(c *ConnectionCredential) []*string { return []*string{&c.Password} }
+
+func sealConnectionCredential(d *ConnectionCredential) (*ConnectionCredential, error) {
+	c := *d
+	return &c, secretCodec.SealFields(connectionCredentialSecrets(&c)...)
+}
+
+func openConnectionCredential(d *ConnectionCredential) error {
+	return opened(secretCodec.OpenFields(connectionCredentialSecrets(d)...))
+}
+
 func sealConnection(d *Connection) (*Connection, error) {
 	c := *d
 	return &c, secretCodec.SealFields(connectionSecrets(&c)...)

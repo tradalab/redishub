@@ -1,6 +1,7 @@
 import { create } from "zustand"
-import { persist } from "zustand/middleware"
+import { createJSONStorage, persist } from "zustand/middleware"
 import { v7 as uuidv7 } from "uuid"
+import { ownedKey } from "@/lib/access"
 
 interface CommandHistoryItem {
   id: string
@@ -18,6 +19,20 @@ interface CommandStoreState {
 }
 
 const MAX_HISTORY = 1000
+
+export const COMMAND_HISTORY_KEY = "redis-command-history"
+
+let owner: string | null = null
+
+const ownedStorage = createJSONStorage(() => ({
+  getItem: (name: string) => (owner === null ? null : localStorage.getItem(ownedKey(name, owner))),
+  setItem: (name: string, value: string) => {
+    if (owner !== null) localStorage.setItem(ownedKey(name, owner), value)
+  },
+  removeItem: (name: string) => {
+    if (owner !== null) localStorage.removeItem(ownedKey(name, owner))
+  },
+}))
 
 export const useCommandStore = create<CommandStoreState>()(
   persist(
@@ -49,7 +64,17 @@ export const useCommandStore = create<CommandStoreState>()(
       },
     }),
     {
-      name: "redis-command-history",
+      name: COMMAND_HISTORY_KEY,
+      storage: ownedStorage,
+      skipHydration: true,
     }
   )
 )
+
+export async function scopeCommandHistory(next: string): Promise<void> {
+  if (owner === next) return
+  owner = null
+  useCommandStore.setState({ history: [] })
+  owner = next
+  await useCommandStore.persist.rehydrate()
+}

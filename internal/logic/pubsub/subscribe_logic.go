@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/redis/go-redis/v9"
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
 )
@@ -22,21 +23,13 @@ func NewSubscribeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Subscri
 }
 
 func (l *SubscribeLogic) Subscribe(params *types.PubSubSubscribeReq) (*types.Empty, error) {
-	c, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	c, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}
 
-	c.PubSubMu.Lock()
-	defer c.PubSubMu.Unlock()
-
-	if c.PubSub == nil {
-		c.PubSub = c.Rdb.Subscribe(context.Background())
-	}
-
 	var exact []string
 	var pattern []string
-
 	for _, ch := range params.Channels {
 		if strings.ContainsAny(ch, "*?") {
 			pattern = append(pattern, ch)
@@ -44,18 +37,19 @@ func (l *SubscribeLogic) Subscribe(params *types.PubSubSubscribeReq) (*types.Emp
 			exact = append(exact, ch)
 		}
 	}
-
-	if len(exact) > 0 {
-		err = c.PubSub.Subscribe(l.ctx, exact...)
-		if err != nil {
-			return nil, err
+	err = c.WithPubSub(svc.CallerKey(l.ctx), true, func(ps *redis.PubSub) error {
+		if len(exact) > 0 {
+			if err := ps.Subscribe(l.ctx, exact...); err != nil {
+				return err
+			}
 		}
-	}
-	if len(pattern) > 0 {
-		err = c.PubSub.PSubscribe(l.ctx, pattern...)
-		if err != nil {
-			return nil, err
+		if len(pattern) > 0 {
+			return ps.PSubscribe(l.ctx, pattern...)
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return &types.Empty{}, nil

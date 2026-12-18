@@ -30,6 +30,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       tls_id: "",
       tls_enable: false,
       read_only: false,
+      protected: false,
       mode: RedisModeEnum.STANDALONE,
     })
     setOpen(true)

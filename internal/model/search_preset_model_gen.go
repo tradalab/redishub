@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	searchPresetFindOneSQL  = "SELECT `id`,`name`,`filters`,`match_all`,`key_type`,`created_at`,`updated_at`,`deleted_at` FROM `search_preset` WHERE `id` = ? AND `deleted_at` IS NULL LIMIT 1"
-	searchPresetFindAllSQL  = "SELECT `id`,`name`,`filters`,`match_all`,`key_type`,`created_at`,`updated_at`,`deleted_at` FROM `search_preset` WHERE `deleted_at` IS NULL"
-	searchPresetFindManySQL = "SELECT `id`,`name`,`filters`,`match_all`,`key_type`,`created_at`,`updated_at`,`deleted_at` FROM `search_preset` WHERE `id` IN (?) AND `deleted_at` IS NULL"
-	searchPresetInsertSQL   = "INSERT INTO `search_preset` (`id`,`name`,`filters`,`match_all`,`key_type`,`created_at`,`updated_at`,`deleted_at`) VALUES (?,?,?,?,?,?,?,?)"
-	searchPresetUpdateSQL   = "UPDATE `search_preset` SET `name` = ?, `filters` = ?, `match_all` = ?, `key_type` = ?, `updated_at` = ?, `deleted_at` = ? WHERE `id` = ?"
+	searchPresetFindOneSQL  = "SELECT `id`,`name`,`filters`,`match_all`,`key_type`,`user_id`,`created_at`,`updated_at`,`deleted_at` FROM `search_preset` WHERE `id` = ? AND `deleted_at` IS NULL LIMIT 1"
+	searchPresetFindAllSQL  = "SELECT `id`,`name`,`filters`,`match_all`,`key_type`,`user_id`,`created_at`,`updated_at`,`deleted_at` FROM `search_preset` WHERE `deleted_at` IS NULL"
+	searchPresetFindManySQL = "SELECT `id`,`name`,`filters`,`match_all`,`key_type`,`user_id`,`created_at`,`updated_at`,`deleted_at` FROM `search_preset` WHERE `id` IN (?) AND `deleted_at` IS NULL"
+	searchPresetInsertSQL   = "INSERT INTO `search_preset` (`id`,`name`,`filters`,`match_all`,`key_type`,`user_id`,`created_at`,`updated_at`,`deleted_at`) VALUES (?,?,?,?,?,?,?,?,?)"
+	searchPresetUpdateSQL   = "UPDATE `search_preset` SET `name` = ?, `filters` = ?, `match_all` = ?, `key_type` = ?, `user_id` = ?, `updated_at` = ?, `deleted_at` = ? WHERE `id` = ?"
 	searchPresetDeleteSQL   = "UPDATE `search_preset` SET `deleted_at` = ? WHERE `id` = ?"
 )
 
@@ -45,6 +45,7 @@ type (
 		Filters   string       `db:"filters" json:"filters"`
 		MatchAll  int64        `db:"match_all" json:"match_all"`
 		KeyType   string       `db:"key_type" json:"key_type"`
+		UserID    string       `db:"user_id" json:"user_id"`
 		CreatedAt time.Time    `db:"created_at" json:"created_at"`
 		UpdatedAt time.Time    `db:"updated_at" json:"updated_at"`
 		DeletedAt sql.NullTime `db:"deleted_at" json:"deleted_at"`
@@ -69,6 +70,7 @@ func (m *defaultSearchPresetModel) Insert(ctx context.Context, data *SearchPrese
 		data.Filters,
 		data.MatchAll,
 		data.KeyType,
+		data.UserID,
 		data.CreatedAt,
 		data.UpdatedAt,
 		data.DeletedAt,
@@ -109,6 +111,7 @@ func (m *defaultSearchPresetModel) Update(ctx context.Context, data *SearchPrese
 		data.Filters,
 		data.MatchAll,
 		data.KeyType,
+		data.UserID,
 		data.UpdatedAt,
 		data.DeletedAt,
 		data.ID,

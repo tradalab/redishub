@@ -39,6 +39,16 @@ export const preset = {
   delete: (params: T.IdReq) => scorix.invoke<T.Empty>("preset:delete", params),
 };
 
+export const pin = {
+  list: (params: T.Empty) => scorix.invoke<T.UserConnectionListRes>("pin:list", params),
+  set: (params: T.UserConnectionPinReq) => scorix.invoke<T.Empty>("pin:set", params),
+};
+
+export const prefs = {
+  list: (params: T.Empty) => scorix.invoke<T.UserSettingListRes>("prefs:list", params),
+  set: (params: T.UserSettingSetReq) => scorix.invoke<T.Empty>("prefs:set", params),
+};
+
 export const key = {
   hashFieldDel: (params: T.KeyHashFieldDelReq) => scorix.invoke<T.Empty>("key:hash-field-del", params),
   hashFieldUpdate: (params: T.KeyHashFieldUpdateReq) => scorix.invoke<T.Empty>("key:hash-field-update", params),
@@ -122,6 +132,17 @@ export const transfer = {
   inspect: (params: T.TransferInspectReq) => scorix.invoke<T.TransferInspectRes>("transfer:inspect", params),
   import: (params: T.TransferImportReq) => scorix.serverStream<T.TransferProgressEvent>("transfer:import", params),
   upload: (params: T.TransferUploadReq) => scorix.invoke<T.TransferUploadRes>("transfer:upload", params),
+};
+
+export const credential = {
+  get: (params: T.CredentialGetReq) => scorix.invoke<T.CredentialReq>("credential:get", params),
+  save: (params: T.CredentialReq) => scorix.invoke<T.Empty>("credential:save", params),
+  delete: (params: T.CredentialGetReq) => scorix.invoke<T.Empty>("credential:delete", params),
+};
+
+export const access = {
+  who: (params: T.AccessWhoReq) => scorix.invoke<T.AccessWhoRes>("access:who", params),
+  people: (params: T.AccessPeopleReq) => scorix.invoke<T.AccessPeopleRes>("access:people", params),
 };
 
 // Typed events (@event in proto). onX subscribes (returns unsubscribe);

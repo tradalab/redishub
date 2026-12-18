@@ -3,7 +3,6 @@ package pubsub
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/tradalab/scorix/app"
 
@@ -24,32 +23,16 @@ func NewStreamLogic(ctx context.Context, svcCtx *svc.ServiceContext) *StreamLogi
 }
 
 func (l *StreamLogic) Stream(req *types.PubSubStreamReq, out app.Sink[types.PubsubMessageEvent]) error {
-	c, err := l.svcCtx.RedisManager.Get(req.ConnectionId, int(req.DatabaseIndex))
+	c, err := l.svcCtx.RedisManager.Get(l.ctx, req.ConnectionId, int(req.DatabaseIndex))
 	if err != nil {
 		return err
 	}
 
-	c.PubSubMu.Lock()
-	if c.PubSubActive {
-		c.PubSubMu.Unlock()
-		return fmt.Errorf("pubsub stream already open for this connection")
+	ch, release, err := c.OpenPubSubStream(svc.CallerKey(l.ctx))
+	if err != nil {
+		return err
 	}
-	if c.PubSub == nil {
-		c.PubSub = c.Rdb.Subscribe(context.Background())
-	}
-	c.PubSubActive = true
-	ch := c.PubSub.Channel()
-	c.PubSubMu.Unlock()
-
-	defer func() {
-		c.PubSubMu.Lock()
-		c.PubSubActive = false
-		if c.PubSub != nil {
-			_ = c.PubSub.Close()
-			c.PubSub = nil
-		}
-		c.PubSubMu.Unlock()
-	}()
+	defer release()
 
 	for {
 		select {

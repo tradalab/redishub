@@ -48,7 +48,7 @@ type StreamPageItem struct {
 }
 
 func (l *LoadKeyValuePageLogic) LoadKeyValuePage(params *types.ClientLoadKeyValuePageReq) (*types.ClientLoadKeyValuePageRes, error) {
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

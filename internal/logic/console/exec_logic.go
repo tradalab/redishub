@@ -4,10 +4,13 @@ package console
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/samber/lo"
 	"github.com/tradalab/scorix/app"
+	"github.com/tradalab/scorix/fault"
+	"github.com/tradalab/scorix/kernel"
 
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
@@ -26,21 +29,96 @@ func NewExecLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ExecLogic {
 }
 
 func (l *ExecLogic) Exec(req *types.ConsoleInputEvent, out app.Sink[types.ConsoleOutputEvent]) error {
-	cli, err := l.svcCtx.RedisManager.Get(req.ConnectionId, int(req.DatabaseIndex))
-	if err != nil {
-		return out.Send(&types.ConsoleOutputEvent{ConnectionId: req.ConnectionId, Stderr: err.Error()})
-	}
-
 	cmds := SplitCmd(req.Command)
 	if len(cmds) == 0 || cmds[0] == "" {
 		return nil
 	}
-
-	args := lo.ToAnySlice(cmds)
-	result, err := cli.Rdb.Do(l.ctx, args...).Result()
-	if err != nil && !errors.Is(err, redis.Nil) {
-		return out.Send(&types.ConsoleOutputEvent{ConnectionId: req.ConnectionId, Stderr: err.Error()})
+	pinnable := req.Session != "" && svc.PinnableCommand(cmds)
+	if svc.ChangesConnectionState(cmds) && !pinnable {
+		name := strings.ToUpper(cmds[0])
+		if name == "CLIENT" {
+			name += " " + strings.ToUpper(cmds[1])
+		}
+		if svc.PinnableCommand(cmds) {
+			return fault.Errorf(fault.CodeInvalid, "%s needs a console session: send a session id with the command; the console tab opens one by itself", name).
+				With("command", name)
+		}
+		return fault.Errorf(fault.CodeInvalid, "the console does not run %s: it changes the state of a Redis connection the console cannot follow", name).
+			With("command", name)
 	}
 
-	return out.Send(&types.ConsoleOutputEvent{ConnectionId: req.ConnectionId, Stdout: AnyToString(result)})
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, req.ConnectionId, int(req.DatabaseIndex))
+	if err != nil {
+		return out.Send(&types.ConsoleOutputEvent{ConnectionId: req.ConnectionId, Stderr: err.Error()})
+	}
+	switch {
+	case pinnable:
+	case cli.Dangerous(cmds) || svc.NeedsStepUp(cmds):
+		if err := l.admitDangerous(req.ConnectionId, cmds); err != nil {
+			return err
+		}
+	case !cli.ReadOnlyCommand(cmds):
+		if err := l.admitWrite(req.ConnectionId, cmds); err != nil {
+			return err
+		}
+	}
+
+	caller := svc.CallerKey(l.ctx)
+	ended := l.svcCtx.RedisManager.TakeEndedConsole(caller, cli, req.Session)
+	session, err := l.svcCtx.RedisManager.ConsoleSession(caller, cli, req.Session, pinnable)
+	if err != nil {
+		return err
+	}
+	reply := func(e types.ConsoleOutputEvent) error {
+		e.ConnectionId = req.ConnectionId
+		if ended {
+			e.SessionEnded, e.DatabaseIndex = true, req.DatabaseIndex
+		}
+		return out.Send(&e)
+	}
+	args := lo.ToAnySlice(cmds)
+	var result any
+	if session != nil {
+		result, err = session.Do(l.ctx, args...)
+	} else {
+		result, err = cli.Rdb.Do(l.ctx, args...).Result()
+	}
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return reply(types.ConsoleOutputEvent{Stderr: err.Error()})
+	}
+
+	return reply(types.ConsoleOutputEvent{Stdout: AnyToString(result)})
+}
+
+func (l *ExecLogic) admitWrite(connectionID string, cmds []string) error {
+	name := strings.ToUpper(cmds[0])
+	err := kernel.Can(l.ctx, svc.PermissionWrite, kernel.Resource{Type: svc.ResourceConnection, ID: connectionID})
+	if fault.CodeOf(err) == fault.CodeDenied {
+		return fault.Errorf(fault.CodeDenied, "%s is not a read-only Redis command and needs %s on this connection", name, svc.PermissionWrite).
+			With("permission", svc.PermissionWrite).With("command", name)
+	}
+	return err
+}
+
+func (l *ExecLogic) admitDangerous(connectionID string, cmds []string) error {
+	protected, err := l.svcCtx.Protected(l.ctx, connectionID)
+	if err != nil {
+		return err
+	}
+	if !protected && svc.RunsServerCode(cmds) {
+		return l.admitWrite(connectionID, cmds)
+	}
+	name := strings.ToUpper(cmds[0])
+	err = kernel.Can(l.ctx, svc.PermissionAdmin, kernel.Resource{Type: svc.ResourceConnection, ID: connectionID})
+	if fault.CodeOf(err) == fault.CodeDenied {
+		return fault.Errorf(fault.CodeDenied, "%s is a @dangerous Redis command and needs %s on this connection", name, svc.PermissionAdmin).
+			With("permission", svc.PermissionAdmin).With("command", name)
+	}
+	if err != nil {
+		return err
+	}
+	if protected && svc.NeedsStepUp(cmds) {
+		return svc.RequireProtectedStepUp(l.ctx)
+	}
+	return nil
 }

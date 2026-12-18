@@ -21,6 +21,6 @@ func NewDisconnectLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Discon
 }
 
 func (l *DisconnectLogic) Disconnect(params *types.ClientDisconnectReq) (*types.Empty, error) {
-	l.svcCtx.RedisManager.RemoveConnection(params.ConnectionId)
+	l.svcCtx.RedisManager.Disconnect(l.ctx, params.ConnectionId)
 	return &types.Empty{}, nil
 }

@@ -11,6 +11,8 @@ import { ThemeProvider } from "next-themes"
 import { ConfirmProvider, PreferenceScript } from "@tradalab/lyra/blocks"
 import { ConnectionStatus } from "@/app/_components/connection-status"
 import { ConnectionStateSync } from "@/app/_components/connection/connection-state-sync"
+import { WebSessionExpiry } from "@/app/_components/web-session-expiry"
+import { UserScope } from "@/app/_components/user-scope"
 import { TooltipProvider } from "@tradalab/lyra/ui"
 
 export const metadata: Metadata = {
@@ -43,6 +45,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                     <Loading />
                     <ConnectionStatus />
                     <ConnectionStateSync />
+                    <WebSessionExpiry />
+                    <UserScope />
                   </SidebarInset>
                 </SidebarProvider>
               </TooltipProvider>

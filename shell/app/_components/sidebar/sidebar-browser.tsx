@@ -54,6 +54,8 @@ import { useConfirm } from "@tradalab/lyra/blocks"
 import { useTabStore } from "@/stores/tab.store"
 import { browserViewKey, useBrowserViewStore } from "@/stores/browser-view.store"
 import { BrowserBulkDeleteDialog } from "@/app/_components/browser-bulk-delete-dialog"
+import { useDeniedText, useStepUp } from "@/hooks/use-auth-errors"
+import { deniedOf, stepUpOf } from "@/lib/auth-errors"
 import { ConnectionStateDot } from "@/app/_components/connection/connection-state-dot"
 import { ConnectionModeIcon } from "@/app/_components/connection/connection-icon"
 import { useGroupList } from "@/hooks/api/group.api"
@@ -61,6 +63,12 @@ import { resolveColor } from "@tradalab/lyra/utils"
 import { useExportKeys, useImportKeys, type ExportFormat } from "@/hooks/api/transfer.api"
 import { BrowserImportDialog } from "@/app/_components/browser-import-dialog"
 import { isWebMode } from "@/lib/scorix"
+import { useHolds, useHoldsOn } from "@/hooks/use-access"
+import { CONNECTION_ADMIN, CONNECTION_WRITE, RESOURCE_CONNECTION } from "@/lib/access"
+import type { ScorixPermission } from "@/types"
+
+const ADMIN_EVERYWHERE: ScorixPermission[] = [CONNECTION_ADMIN]
+const WRITE_EVERYWHERE: ScorixPermission[] = [CONNECTION_WRITE]
 
 const EXPORT_FORMATS: { format: ExportFormat; label: string }[] = [
   { format: "ndjson", label: "NDJSON" },
@@ -91,6 +99,9 @@ export function SidebarBrowser() {
   const currentConnection = connectionList.find(c => c.id === selectedDb)
   const { data: groups = [] } = useGroupList()
   const readOnly = Boolean(currentConnection?.read_only)
+  const here = useMemo(() => [{ type: RESOURCE_CONNECTION, id: selectedDb ?? "" }], [selectedDb])
+  const adminHere = useHoldsOn(CONNECTION_ADMIN, here, useHolds(ADMIN_EVERYWHERE)?.[0] ?? null)?.[0] ?? false
+  const writeHere = useHoldsOn(CONNECTION_WRITE, here, useHolds(WRITE_EVERYWHERE)?.[0] ?? null)?.[0] ?? false
   const setReadOnly = useSetReadOnly()
 
   const toggleReadOnly = async () => {
@@ -118,6 +129,8 @@ export function SidebarBrowser() {
 
   const deleteMutation = useKeyDelete(selectedDb || "", selectedDbIdx)
   const deleteByPrefixMutation = useKeysDeleteByPrefix(selectedDb || "", selectedDbIdx)
+  const stepUp = useStepUp()
+  const deniedText = useDeniedText()
   const exportKeys = useExportKeys(selectedDb || "", selectedDbIdx, currentConnection?.name)
   const exportItem = (item: TreeItem, format: ExportFormat) =>
     exportKeys(item.isGroup ? { prefix: item.id.replace("group__", "") + ":" } : { keys: [item.id] }, format)
@@ -142,6 +155,15 @@ export function SidebarBrowser() {
       })
       toast.add({ title: t("deleted"), id: toastId, type: "success" })
     } catch (e: any) {
+      if (stepUpOf(e)) {
+        toast.add({ title: t("bulk_delete_step_up"), id: toastId, type: "warning" })
+        await stepUp(e)
+        return
+      }
+      if (deniedOf(e)) {
+        toast.add({ title: t("bulk_delete_denied"), description: deniedText(e) ?? undefined, id: toastId, type: "error" })
+        return
+      }
       toast.add({ title: e instanceof Error ? e.message : t("unknown_error"), id: toastId, type: "error" })
     }
   }
@@ -392,21 +414,23 @@ export function SidebarBrowser() {
                   <RadioIcon className="h-4 w-4" />
                   Pub/Sub
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="gap-2 cursor-pointer"
-                  onClick={() =>
-                    addTab({
-                      type: "monitor",
-                      title: "Monitor",
-                      connectionId: selectedDb!,
-                      connectionName: currentConnection?.name,
-                      databaseIdx: selectedDbIdx,
-                    })
-                  }
-                >
-                  <MonitorIcon className="h-4 w-4" />
-                  {t("monitor")}
-                </DropdownMenuItem>
+                {adminHere && (
+                  <DropdownMenuItem
+                    className="gap-2 cursor-pointer"
+                    onClick={() =>
+                      addTab({
+                        type: "monitor",
+                        title: "Monitor",
+                        connectionId: selectedDb!,
+                        connectionName: currentConnection?.name,
+                        databaseIdx: selectedDbIdx,
+                      })
+                    }
+                  >
+                    <MonitorIcon className="h-4 w-4" />
+                    {t("monitor")}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                   className="gap-2 cursor-pointer"
                   onClick={() =>
@@ -422,30 +446,34 @@ export function SidebarBrowser() {
                   <ChartColumnIcon className="h-4 w-4" />
                   {t("analysis")}
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="gap-2 cursor-pointer"
-                  onClick={() =>
-                    addTab({
-                      type: "slow-query",
-                      title: "Slow Query",
-                      connectionId: selectedDb!,
-                      connectionName: currentConnection?.name,
-                      databaseIdx: selectedDbIdx,
-                    })
-                  }
-                >
-                  <ActivityIcon className="h-4 w-4" />
-                  {t("slow_query")}
-                </DropdownMenuItem>
+                {adminHere && (
+                  <DropdownMenuItem
+                    className="gap-2 cursor-pointer"
+                    onClick={() =>
+                      addTab({
+                        type: "slow-query",
+                        title: "Slow Query",
+                        connectionId: selectedDb!,
+                        connectionName: currentConnection?.name,
+                        databaseIdx: selectedDbIdx,
+                      })
+                    }
+                  >
+                    <ActivityIcon className="h-4 w-4" />
+                    {t("slow_query")}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem className="gap-2 cursor-pointer" disabled={readOnly} onClick={startImport}>
                   <UploadIcon className="h-4 w-4" />
                   {t("import_keys")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem checked={readOnly} onCheckedChange={() => toggleReadOnly()} className="gap-2 cursor-pointer">
-                  <LockIcon className="h-4 w-4" />
-                  {t("read_only")}
-                </DropdownMenuCheckboxItem>
+                {adminHere && (
+                  <DropdownMenuCheckboxItem checked={readOnly} onCheckedChange={() => toggleReadOnly()} className="gap-2 cursor-pointer">
+                    <LockIcon className="h-4 w-4" />
+                    {t("read_only")}
+                  </DropdownMenuCheckboxItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
             <RefreshCcwIcon
@@ -563,6 +591,8 @@ export function SidebarBrowser() {
                           exportItem={exportItem}
                           connectionName={currentConnection?.name}
                           readOnly={readOnly}
+                          mayDeleteKey={writeHere}
+                          mayDeletePrefix={adminHere}
                         />
                       )}
                     />
@@ -598,12 +628,16 @@ function RenderTreeItem({
   exportItem,
   connectionName,
   readOnly,
+  mayDeleteKey,
+  mayDeletePrefix,
 }: {
   item: FlattenedTreeItem
   deleteKey: (item: TreeItem) => Promise<void>
   exportItem: (item: TreeItem, format: ExportFormat) => Promise<void>
   connectionName?: string
   readOnly?: boolean
+  mayDeleteKey: boolean
+  mayDeletePrefix: boolean
 }) {
   const { selectedDb, selectedDbIdx } = useAppContext()
   const { addTab } = useTabStore()
@@ -627,7 +661,7 @@ function RenderTreeItem({
         <TreeLabel title={item.name}>
           {item.name || "[Empty]"} {item.isGroup && item.keyCount !== undefined && item.keyCount > 0 && `(${item.keyCount})`}
         </TreeLabel>
-        <ActionButton item={item} deleteKey={readOnly ? undefined : deleteKey} exportItem={exportItem} />
+        <ActionButton item={item} deleteKey={readOnly || !(item.isGroup ? mayDeletePrefix : mayDeleteKey) ? undefined : deleteKey} exportItem={exportItem} />
       </TreeNodeTrigger>
     </TreeNode>
   )

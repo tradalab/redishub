@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS "connection" (
     color            TEXT NOT NULL DEFAULT '',
     tags             TEXT NOT NULL DEFAULT '[]',
     sort_order       INTEGER NOT NULL DEFAULT 0,
+    credential_mode  TEXT NOT NULL DEFAULT 'shared',
+    protected        INTEGER NOT NULL DEFAULT 0,
     created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at       DATETIME
@@ -95,9 +97,49 @@ CREATE TABLE IF NOT EXISTS search_preset (
     filters     TEXT NOT NULL DEFAULT '[]',
     match_all   INTEGER NOT NULL DEFAULT 0,
     key_type    TEXT NOT NULL DEFAULT '',
+    user_id     TEXT NOT NULL DEFAULT '',
     created_at  DATETIME,
     updated_at  DATETIME,
     deleted_at  DATETIME
+);
+
+-- One person's own Redis username and password for a per_user connection. user_id is the
+-- caller as kind:id, password is sealed like connection.password.
+CREATE TABLE IF NOT EXISTS connection_credential (
+    id            TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1, 1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))),
+    connection_id TEXT NOT NULL DEFAULT '',
+    user_id       TEXT NOT NULL DEFAULT '',
+    username      TEXT NOT NULL DEFAULT '',
+    password      TEXT NOT NULL DEFAULT '',
+    created_at    DATETIME,
+    updated_at    DATETIME,
+    deleted_at    DATETIME,
+    UNIQUE (connection_id, user_id)
+);
+
+-- One person's pin and last open of a connection. user_id is the caller as kind:id.
+CREATE TABLE IF NOT EXISTS user_connection (
+    id            TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1, 1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))),
+    user_id       TEXT NOT NULL DEFAULT '',
+    connection_id TEXT NOT NULL DEFAULT '',
+    pinned        INTEGER NOT NULL DEFAULT 0,
+    last_opened   DATETIME,
+    created_at    DATETIME,
+    updated_at    DATETIME,
+    deleted_at    DATETIME,
+    UNIQUE (user_id, connection_id)
+);
+
+-- One person's UI setting in web mode, such as language or theme. user_id is the caller as kind:id.
+CREATE TABLE IF NOT EXISTS user_setting (
+    id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1, 1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))),
+    user_id     TEXT NOT NULL DEFAULT '',
+    name        TEXT NOT NULL DEFAULT '',
+    value       TEXT NOT NULL DEFAULT '',
+    created_at  DATETIME,
+    updated_at  DATETIME,
+    deleted_at  DATETIME,
+    UNIQUE (user_id, name)
 );
 
 UPDATE "connection" SET

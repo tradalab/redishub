@@ -9,6 +9,7 @@ import { I18nextProvider } from "react-i18next"
 import i18n from "@/i18n"
 import { ConnectionReq as ConnectionDO } from "@/types"
 import { useSetting } from "@/hooks/api/setting.api"
+import { PIN_QUERY_KEY } from "@/hooks/api/pin.api"
 import { useCompact, usePlate, type Plate } from "@tradalab/lyra/blocks"
 import { useConnect, useDisconnect } from "@/hooks/api/client.api"
 import { useRetryAfterTrust } from "@/hooks/use-host-key"
@@ -19,6 +20,8 @@ import { ProxyProvider } from "@/app/_components/proxy/proxy.provider"
 import { ConnectionProvider } from "@/app/_components/connection/connection.provider"
 import { GroupProvider } from "@/app/_components/group/group.provider"
 import { UpdaterProvider } from "@/app/_components/updater/updater.provider"
+import { CredentialProvider, useCredentialPrompt } from "@/app/_components/credential/credential.provider"
+import { credentialsRequiredFor } from "@/lib/auth-errors"
 
 interface AppContextType {
   selectedTab: string
@@ -60,7 +63,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   return (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <AppContextInner>{children}</AppContextInner>
+        <CredentialProvider>
+          <AppContextInner>{children}</AppContextInner>
+        </CredentialProvider>
       </QueryClientProvider>
     </I18nextProvider>
   )
@@ -82,6 +87,7 @@ function AppContextInner({ children }: { children: ReactNode }) {
   const retryAfterTrust = useRetryAfterTrust()
   const disconnectMutation = useDisconnect()
   const disconnectAsync = disconnectMutation.mutateAsync
+  const { ask: askCredential } = useCredentialPrompt()
 
   useEffect(() => {
     i18n.changeLanguage(language)
@@ -107,8 +113,19 @@ function AppContextInner({ children }: { children: ReactNode }) {
     setLoading(true)
     try {
       const sshId = database.ssh_enable ? database.ssh_id : undefined
-      const res = await retryAfterTrust(sshId, () => connectMutation.mutateAsync({ connection_id: database.id, database_index: dbIdx }))
+      const open = () => retryAfterTrust(sshId, () => connectMutation.mutateAsync({ connection_id: database.id, database_index: dbIdx }))
+      let res
+      try {
+        res = await open()
+      } catch (e) {
+        if (!credentialsRequiredFor(e)) throw e
+        setLoading(false)
+        if (!(await askCredential({ id: database.id, name: database.name }))) return
+        setLoading(true)
+        res = await open()
+      }
       if (res.declined) return
+      void queryClient.invalidateQueries({ queryKey: PIN_QUERY_KEY })
       setSelectedTab("/browser")
       addTab({
         type: "general",

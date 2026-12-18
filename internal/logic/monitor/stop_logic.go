@@ -21,18 +21,12 @@ func NewStopLogic(ctx context.Context, svcCtx *svc.ServiceContext) *StopLogic {
 }
 
 func (l *StopLogic) Stop(params *types.MonitorReq) (*types.Empty, error) {
-	c, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	c, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}
 
-	c.MonitorMu.Lock()
-	cancel := c.MonitorCancel
-	c.MonitorMu.Unlock()
-
-	if cancel != nil {
-		cancel()
-	}
+	c.StopMonitor(svc.CallerKey(l.ctx))
 
 	return &types.Empty{}, nil
 }

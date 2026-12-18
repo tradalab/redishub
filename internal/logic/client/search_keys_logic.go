@@ -22,7 +22,7 @@ func NewSearchKeysLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Search
 }
 
 func (l *SearchKeysLogic) SearchKeys(params *types.ClientSearchKeysReq) (*types.ClientSearchKeysRes, error) {
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

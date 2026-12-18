@@ -6,6 +6,9 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/tradalab/scorix/fault"
+	"github.com/tradalab/scorix/redact"
+
 	"github.com/tradalab/rdms/internal/model"
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
@@ -34,12 +37,23 @@ func (l *UpsertLogic) Upsert(params *types.ConnectionReq) (*types.UpsertRes, err
 		}
 	}
 
+	if err := l.admit(c, params); err != nil {
+		return nil, err
+	}
+
+	mode, err := credentialMode(params.CredentialMode)
+	if err != nil {
+		return nil, err
+	}
+
 	isNew := c == nil
+	dropCredentials := !isNew && (addressChanged(c, params) || c.CredentialMode != mode)
 	if isNew {
 		c = &model.Connection{
 			ID: params.Id,
 		}
 	}
+	fromGroup, fromMode := c.GroupID, c.CredentialMode
 
 	if isNew || c.GroupID != params.GroupId {
 		next, err := l.svcCtx.ConnectionModel.NextSortOrder(l.ctx, params.GroupId)
@@ -62,7 +76,7 @@ func (l *UpsertLogic) Upsert(params *types.ConnectionReq) (*types.UpsertRes, err
 	c.AddrMapping = params.AddrMapping
 	c.LastDb = int64(params.LastDb)
 	c.ExecTimeout = params.ExecTimeout
-	c.DialTimeout = params.DialTimeout
+	c.DialTimeout = svc.DialTimeoutOrDefault(params.DialTimeout)
 	c.KeySize = params.KeySize
 	c.GroupID = params.GroupId
 	c.SshEnable = bToI(params.SshEnable)
@@ -74,26 +88,91 @@ func (l *UpsertLogic) Upsert(params *types.ConnectionReq) (*types.UpsertRes, err
 	c.ReadOnly = bToI(params.ReadOnly)
 	c.Color = params.Color
 	c.Tags = encodeTags(params.Tags)
+	c.CredentialMode = mode
+	c.Protected = bToI(params.Protected)
 
-	if isNew || params.Password != "" {
-		c.Password = params.Password
-	}
-	if isNew || params.SentinelPassword != "" {
-		c.SentinelPassword = params.SentinelPassword
-	}
+	redact.KeepString(&params.Password, c.Password)
+	redact.KeepString(&params.SentinelPassword, c.SentinelPassword)
+	c.Password = params.Password
+	c.SentinelPassword = params.SentinelPassword
 
 	if isNew {
 		if _, err := l.svcCtx.ConnectionModel.Insert(l.ctx, c); err != nil {
 			return nil, err
 		}
 	} else {
+		if dropCredentials {
+			if err := l.svcCtx.ConnectionCredentialModel.DeleteConnection(l.ctx, c.ID); err != nil {
+				return nil, err
+			}
+		}
 		if err := l.svcCtx.ConnectionModel.Update(l.ctx, c); err != nil {
 			return nil, err
 		}
+		if fromMode != c.CredentialMode {
+			l.svcCtx.RedisManager.SetCredentialMode(c.ID, svc.PerUser(c))
+		}
 		l.svcCtx.RedisManager.SetReadOnly(c.ID, params.ReadOnly)
+	}
+	if err := l.svcCtx.PlaceConnection(l.ctx, c.ID, fromGroup, c.GroupID); err != nil {
+		return nil, err
 	}
 
 	return &types.UpsertRes{Id: c.ID}, nil
+}
+
+func (l *UpsertLogic) admit(existing *model.Connection, params *types.ConnectionReq) error {
+	if err := l.admitScope(existing, params); err != nil {
+		return err
+	}
+	if existing != nil && existing.Protected > 0 && !params.Protected {
+		return svc.RequireProtectedStepUp(l.ctx)
+	}
+	return nil
+}
+
+func (l *UpsertLogic) admitScope(existing *model.Connection, params *types.ConnectionReq) error {
+	everywhere := svc.HoldsEverywhere(l.ctx, svc.PermissionAdmin)
+	if existing == nil || everywhere == nil {
+		return everywhere
+	}
+	if err := svc.HoldsOnConnection(l.ctx, svc.PermissionAdmin, existing.ID); err != nil {
+		return err
+	}
+	if existing.GroupID != params.GroupId || existing.SshEnable != bToI(params.SshEnable) || existing.SshID != params.SshId ||
+		existing.TlsEnable != bToI(params.TlsEnable) || existing.TlsID != params.TlsId ||
+		existing.ProxyEnable != bToI(params.ProxyEnable) || existing.ProxyID != params.ProxyId {
+		return fault.Errorf(fault.CodeDenied, "moving a connection to another group or changing its SSH, TLS or proxy profile needs %s everywhere", svc.PermissionAdmin).
+			With("permission", svc.PermissionAdmin)
+	}
+	if addressChanged(existing, params) && keepsStoredSecret(existing, params) {
+		return fault.Errorf(fault.CodeDenied, "pointing a connection at another server while keeping its stored password needs %s everywhere; type the password again", svc.PermissionAdmin).
+			With("permission", svc.PermissionAdmin)
+	}
+	return nil
+}
+
+func addressChanged(existing *model.Connection, params *types.ConnectionReq) bool {
+	return existing.Mode != params.Mode || existing.Network != params.Network || existing.Host != params.Host ||
+		existing.Port != int64(params.Port) || existing.Addrs != params.Addrs || existing.Sock != params.Sock ||
+		existing.SentinelMaster != params.SentinelMaster || existing.SentinelUsername != params.SentinelUsername ||
+		existing.AddrMapping != params.AddrMapping
+}
+
+func keepsStoredSecret(existing *model.Connection, params *types.ConnectionReq) bool {
+	return (existing.Password != "" && params.Password == "") ||
+		(existing.SentinelPassword != "" && params.SentinelPassword == "") ||
+		existing.CredentialMode == svc.CredentialPerUser
+}
+
+func credentialMode(m string) (string, error) {
+	switch m {
+	case "", svc.CredentialShared:
+		return svc.CredentialShared, nil
+	case svc.CredentialPerUser:
+		return svc.CredentialPerUser, nil
+	}
+	return "", fault.Errorf(fault.CodeInvalid, "credential_mode is %q; use %s or %s", m, svc.CredentialShared, svc.CredentialPerUser).With("field", "credential_mode")
 }
 
 func bToI(b bool) int64 {

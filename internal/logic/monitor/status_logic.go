@@ -21,16 +21,12 @@ func NewStatusLogic(ctx context.Context, svcCtx *svc.ServiceContext) *StatusLogi
 }
 
 func (l *StatusLogic) Status(params *types.MonitorReq) (*types.MonitorStatusRes, error) {
-	c, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	c, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}
 
-	c.MonitorMu.Lock()
-	active := c.MonitorActive
-	c.MonitorMu.Unlock()
-
 	return &types.MonitorStatusRes{
-		Active: active,
+		Active: c.Monitoring(svc.CallerKey(l.ctx)),
 	}, nil
 }

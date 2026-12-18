@@ -169,7 +169,7 @@ func TestClientManager_Lifecycle(t *testing.T) {
 		t.Fatal("Add returned nil client")
 	}
 
-	got, err := m.Get(cfg.ID, 0)
+	got, err := m.Get(context.Background(), cfg.ID, 0)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestClientManager_Lifecycle(t *testing.T) {
 	if err := m.Remove(cfg.ID, 0); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	if _, err := m.Get(cfg.ID, 0); err == nil {
+	if _, err := m.Get(context.Background(), cfg.ID, 0); err == nil {
 		t.Error("Get after Remove must fail")
 	}
 	if err := m.Remove(cfg.ID, 0); err == nil {
@@ -216,6 +216,28 @@ func TestClientManager_StaleInvalidation(t *testing.T) {
 	}
 }
 
+func TestASharedClientCannotLandOnAConnectionSwitchedToPerUser(t *testing.T) {
+	_, cfg := newMiniredis(t)
+	m := NewManager()
+	if _, err := m.Add(cfg, nil, nil, nil, 0); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+
+	m.SetCredentialMode(cfg.ID, true)
+	if _, err := m.Get(context.Background(), cfg.ID, 0); err == nil {
+		t.Fatal("the shared client outlived the switch to per_user")
+	}
+	if _, err := m.Add(cfg, nil, nil, nil, 0); err == nil {
+		t.Fatal("a shared connect that raced the switch stored a client")
+	}
+	if _, err := m.Get(context.Background(), cfg.ID, 0); err == nil {
+		t.Fatal("a caller without credentials reached a shared client")
+	}
+	if _, err := m.AddAs("user:ana", cfg, nil, nil, nil, 0); err != nil {
+		t.Fatalf("per-user Add after the switch: %v", err)
+	}
+}
+
 func TestClientManager_CloseAll(t *testing.T) {
 	_, cfg := newMiniredis(t)
 	m := NewManager()
@@ -223,7 +245,7 @@ func TestClientManager_CloseAll(t *testing.T) {
 		t.Fatalf("Add: %v", err)
 	}
 	m.CloseAll()
-	if _, err := m.Get(cfg.ID, 0); err == nil {
+	if _, err := m.Get(context.Background(), cfg.ID, 0); err == nil {
 		t.Error("CloseAll must drop every client")
 	}
 }

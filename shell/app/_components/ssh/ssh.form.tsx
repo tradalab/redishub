@@ -9,6 +9,7 @@ import { useDeleteSsh, useTestSsh, useUpsertSsh } from "@/hooks/api/ssh.api"
 import { useConfigLabels } from "@/hooks/use-config-labels"
 import { useConfirmHostKey } from "@/hooks/use-host-key"
 import { SshReq as SshDO } from "@/types"
+import { StoredSecrets } from "@/app/_components/stored-secrets"
 
 export interface SshFormRef {
   submit: () => Promise<void>
@@ -30,8 +31,14 @@ function toValues(ssh: Partial<SshDO>): SshValues {
 export const SshForm = forwardRef<SshFormRef, Props>(({ ssh, saved, onSaved, onDeleted }, ref) => {
   const { t } = useTranslation()
   const labels = useConfigLabels()
-  const secretPlaceholder = saved ? t("secret_keep_hint") : undefined
   const form = useForm<SshValues>({ defaultValues: toValues(ssh) })
+  const kind = form.watch("kind")
+  const secrets = [
+    { name: "password", label: t("password"), set: kind === "password" && ssh.passwordSet },
+    { name: "private_key", label: t("private_key"), set: kind === "keypair" && ssh.private_keySet },
+    { name: "passphrase", label: t("passphrase"), set: kind === "keypair" && ssh.passphraseSet },
+  ]
+  const secretPlaceholder = saved && secrets.some(s => s.set) ? t("secret_keep_hint") : undefined
   const upsertSsh = useUpsertSsh()
   const deleteSsh = useDeleteSsh()
   const testSsh = useTestSsh()
@@ -89,6 +96,7 @@ export const SshForm = forwardRef<SshFormRef, Props>(({ ssh, saved, onSaved, onD
   return (
     <Form {...form}>
       <form onSubmit={submit}>
+        <StoredSecrets secrets={secrets} onChange={name => form.setFocus(name as keyof SshValues)} />
         <SshFields form={form} labels={labels.ssh} secretPlaceholder={secretPlaceholder} pinHostKey />
       </form>
     </Form>

@@ -3,11 +3,11 @@ package preset
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/tradalab/scorix/fault"
 
 	"github.com/tradalab/rdms/internal/model"
 	"github.com/tradalab/rdms/internal/svc"
@@ -56,16 +56,28 @@ func (l *UpsertLogic) Upsert(params *types.SearchPresetUpsertReq) (*types.Upsert
 		matchAll = 1
 	}
 
+	if err := mayChange(l.ctx, l.svcCtx, params.Shared); err != nil {
+		return nil, err
+	}
+	owner := svc.CallerKey(l.ctx)
+	if params.Shared {
+		owner = ""
+	}
+
 	if params.Id != "" {
-		p, err := l.svcCtx.SearchPresetModel.FindOne(l.ctx, params.Id)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		p, err := findPresetOf(l.ctx, l.svcCtx, params.Id)
+		if err != nil && fault.CodeOf(err) != fault.CodeNotFound {
 			return nil, err
 		}
-		if err == nil && p != nil {
+		if err == nil {
+			if err := mayChange(l.ctx, l.svcCtx, p.UserID == ""); err != nil {
+				return nil, err
+			}
 			p.Name = name
 			p.Filters = string(blob)
 			p.MatchAll = matchAll
 			p.KeyType = params.KeyType
+			p.UserID = owner
 			if err := l.svcCtx.SearchPresetModel.Update(l.ctx, p); err != nil {
 				return nil, err
 			}
@@ -74,11 +86,11 @@ func (l *UpsertLogic) Upsert(params *types.SearchPresetUpsertReq) (*types.Upsert
 	}
 
 	p := &model.SearchPreset{
-		ID:       params.Id,
 		Name:     name,
 		Filters:  string(blob),
 		MatchAll: matchAll,
 		KeyType:  params.KeyType,
+		UserID:   owner,
 	}
 	if _, err := l.svcCtx.SearchPresetModel.Insert(l.ctx, p); err != nil {
 		return nil, err

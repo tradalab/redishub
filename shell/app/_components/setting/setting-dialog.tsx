@@ -9,10 +9,12 @@ import { useTranslation } from "react-i18next"
 import { Panel } from "@tradalab/lyra/blocks"
 import { SettingPanelGeneral } from "./setting-panel-general"
 import { SettingPanelAbout } from "./setting-panel-about"
+import { useAccessPanel } from "./setting-panel-access"
 
 export function SettingDialog({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const version = useAppVersion()
+  const access = useAccessPanel()
 
   return (
     <Dialog>
@@ -29,6 +31,7 @@ export function SettingDialog({ children }: { children: ReactNode }) {
               icon: SlidersHorizontal,
               content: <SettingPanelGeneral />,
             },
+            ...(access ? [access] : []),
             {
               key: "about",
               label: t("about"),

@@ -25,7 +25,10 @@ func NewKeysDeleteByPrefixLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 }
 
 func (l *KeysDeleteByPrefixLogic) KeysDeleteByPrefix(params *types.ClientKeysDeleteByPrefixReq, out app.Sink[types.ClientKeysDeleteProgressEvent]) error {
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	if err := l.svcCtx.RequireStepUpIfProtected(l.ctx, params.ConnectionId); err != nil {
+		return err
+	}
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return err
 	}

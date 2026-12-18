@@ -37,9 +37,11 @@ func migratedContext(t *testing.T) *svc.ServiceContext {
 
 	conn := func() scorixsqlx.Conn { return db }
 	return &svc.ServiceContext{
-		ConnectionModel: model.NewConnectionModel(conn),
-		GroupModel:      model.NewGroupModel(conn),
-		RedisManager:    svc.NewManager(),
+		ConnectionModel:           model.NewConnectionModel(conn),
+		GroupModel:                model.NewGroupModel(conn),
+		ConnectionCredentialModel: model.NewConnectionCredentialModel(conn),
+		UserConnectionModel:       model.NewUserConnectionModel(conn),
+		RedisManager:              svc.NewManager(),
 	}
 }
 

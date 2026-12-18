@@ -25,7 +25,7 @@ func NewSchemaLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SchemaLogi
 }
 
 func (l *SchemaLogic) Schema(params *types.GraphSchemaReq) (*types.GraphSchemaRes, error) {
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

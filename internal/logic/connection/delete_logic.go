@@ -21,9 +21,25 @@ func NewDeleteLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteLogi
 }
 
 func (l *DeleteLogic) Delete(params *types.IdReq) (*types.Empty, error) {
+	group := ""
+	if c, err := l.svcCtx.ConnectionModel.FindOne(l.ctx, params.Id); err == nil {
+		group = c.GroupID
+	}
 	if err := l.svcCtx.ConnectionModel.Delete(l.ctx, params.Id); err != nil {
 		return nil, err
 	}
 	l.svcCtx.RedisManager.RemoveConnection(params.Id)
+	if err := l.svcCtx.ConnectionCredentialModel.DeleteConnection(l.ctx, params.Id); err != nil {
+		return nil, err
+	}
+	if err := l.svcCtx.UserConnectionModel.DeleteConnection(l.ctx, params.Id); err != nil {
+		return nil, err
+	}
+	if err := l.svcCtx.PlaceConnection(l.ctx, params.Id, group, ""); err != nil {
+		return nil, err
+	}
+	if err := l.svcCtx.RevokeGrantsOn(l.ctx, svc.ConnectionEntity(params.Id)); err != nil {
+		return nil, err
+	}
 	return &types.Empty{}, nil
 }

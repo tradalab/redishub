@@ -51,7 +51,7 @@ func (l *KeysSearchLogic) KeysSearch(req *types.ClientKeysSearchReq, out app.Sin
 		return err // a bad regex is the user's typo, not a server fault: surface it verbatim
 	}
 
-	cli, err := l.svcCtx.RedisManager.Get(req.ConnectionId, int(req.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, req.ConnectionId, int(req.DatabaseIndex))
 	if err != nil {
 		return err
 	}

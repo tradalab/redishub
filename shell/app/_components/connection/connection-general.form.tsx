@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import { UseFormReturn } from "react-hook-form"
 import { FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@tradalab/lyra/blocks"
-import { Input } from "@tradalab/lyra/ui"
+import { Input, Switch } from "@tradalab/lyra/ui"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tradalab/lyra/ui"
 import { useTranslation } from "react-i18next"
 import { useGroupList } from "@/hooks/api/group.api"
@@ -15,6 +15,8 @@ import { ColorSwatches } from "@/app/_components/connection/color-swatches"
 import { TagInput } from "@/app/_components/connection/tag-input"
 import { useConnectionList } from "@/hooks/api/connection.api"
 import { addTag } from "@tradalab/lyra/utils"
+import { isWebMode } from "@/lib/scorix"
+import { SecretInput } from "@/app/_components/secret-input"
 
 export function ConnectionGeneralForm({ form }: { form: UseFormReturn<any> }) {
   const { t } = useTranslation()
@@ -32,8 +34,8 @@ export function ConnectionGeneralForm({ form }: { form: UseFormReturn<any> }) {
 
   const mode: RedisModeEnum = form.watch("mode") || RedisModeEnum.STANDALONE
   const network: string = form.watch("network")
-  const editing = !!form.watch("id")
-  const secretPlaceholder = editing ? t("secret_keep_hint") : undefined
+  const credentialMode: string = form.watch("credential_mode") || "shared"
+  const perUser = credentialMode === "per_user"
 
   return (
     <div className="space-y-6 px-1 py-1">
@@ -131,6 +133,21 @@ export function ConnectionGeneralForm({ form }: { form: UseFormReturn<any> }) {
             }}
           />
         </div>
+        <FormField
+          control={form.control}
+          name="protected"
+          render={({ field }) => (
+            <FormItem className="flex items-center justify-between gap-4 border p-4">
+              <div>
+                <FormLabel>{t("protected")}</FormLabel>
+                <FormDescription className="text-[11px] leading-tight">{t("protected_desc")}</FormDescription>
+              </div>
+              <FormControl>
+                <Switch checked={!!field.value} onCheckedChange={field.onChange} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
       </div>
 
       <Separator />
@@ -303,7 +320,7 @@ export function ConnectionGeneralForm({ form }: { form: UseFormReturn<any> }) {
                     <FormItem>
                       <FormLabel className="text-[11px]">{t("sentinel_password")}</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value ?? ""} type="password" placeholder={secretPlaceholder} className="h-8 text-xs" />
+                        <SecretInput value={field.value} onChange={field.onChange} isSet={form.watch("sentinel_passwordSet")} className="h-8 text-xs" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -362,39 +379,66 @@ export function ConnectionGeneralForm({ form }: { form: UseFormReturn<any> }) {
 
       <div className="space-y-4">
         <div className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">{t("master_credentials")}</div>
-        <div className="grid grid-cols-2 gap-4">
+        {(isWebMode() || perUser) && (
           <FormField
             control={form.control}
-            name="username"
-            render={({ field }) => {
-              return (
-                <FormItem>
-                  <FormLabel className="flex items-center justify-between">{t("master_username")}</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="default" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )
-            }}
+            name="credential_mode"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("credential_mode")}</FormLabel>
+                <FormControl>
+                  <Select value={field.value || "shared"} onValueChange={field.onChange}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="shared">{t("credential_mode_shared")}</SelectItem>
+                      <SelectItem value="per_user">{t("credential_mode_per_user")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormControl>
+                <FormDescription className="text-[11px] leading-tight">
+                  {perUser ? t("credential_mode_per_user_help") : t("credential_mode_shared_help")}
+                </FormDescription>
+              </FormItem>
+            )}
           />
-          <FormField
-            control={form.control}
-            name="password"
-            render={({ field }) => {
-              return (
-                <FormItem>
-                  <FormLabel className="flex items-center justify-between">{t("master_password")}</FormLabel>
-                  <FormControl>
-                    <Input {...field} value={field.value ?? ""} type="password" placeholder={secretPlaceholder} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )
-            }}
-          />
-        </div>
-        <p className="text-[11px] text-muted-foreground leading-tight">{t("master_credentials_help")}</p>
+        )}
+        {!perUser && (
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="username"
+              render={({ field }) => {
+                return (
+                  <FormItem>
+                    <FormLabel className="flex items-center justify-between">{t("master_username")}</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="default" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )
+              }}
+            />
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => {
+                return (
+                  <FormItem>
+                    <FormLabel className="flex items-center justify-between">{t("master_password")}</FormLabel>
+                    <FormControl>
+                      <SecretInput value={field.value} onChange={field.onChange} isSet={form.watch("passwordSet")} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )
+              }}
+            />
+          </div>
+        )}
+        {!perUser && <p className="text-[11px] text-muted-foreground leading-tight">{t("master_credentials_help")}</p>}
       </div>
     </div>
   )

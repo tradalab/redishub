@@ -55,18 +55,29 @@ var staticWriteCmds = map[string]struct{}{
 	"flushall": {}, "flushdb": {}, "swapdb": {},
 }
 
-func buildWriteCmds(ctx context.Context, rdb redis.UniversalClient) map[string]struct{} {
+func buildCommandSets(ctx context.Context, rdb redis.UniversalClient) (write, read, dangerous map[string]struct{}) {
 	infos, err := rdb.Command(ctx).Result()
 	if err != nil || len(infos) == 0 {
-		return nil
+		return nil, nil, nil
 	}
-	set := make(map[string]struct{}, len(infos))
+	write = make(map[string]struct{}, len(infos))
+	read = make(map[string]struct{}, len(infos))
+	dangerous = map[string]struct{}{}
 	for name, info := range infos {
-		if info != nil && slices.Contains(info.Flags, "write") {
-			set[strings.ToLower(name)] = struct{}{}
+		if info == nil {
+			continue
+		}
+		if slices.Contains(info.Flags, "write") {
+			write[strings.ToLower(name)] = struct{}{}
+		}
+		if slices.Contains(info.Flags, "readonly") {
+			read[strings.ToLower(name)] = struct{}{}
+		}
+		if slices.Contains(info.ACLFlags, "@dangerous") {
+			dangerous[strings.ToLower(name)] = struct{}{}
 		}
 	}
-	return set
+	return write, read, dangerous
 }
 
 func (c *Client) isWriteCmd(cmd redis.Cmder) bool {

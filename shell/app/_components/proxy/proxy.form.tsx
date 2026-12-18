@@ -8,6 +8,7 @@ import { toast } from "@tradalab/lyra/ui"
 import { useDeleteProxy, useUpsertProxy } from "@/hooks/api/proxy.api"
 import { useConfigLabels } from "@/hooks/use-config-labels"
 import { ProxyReq as ProxyDO } from "@/types"
+import { StoredSecrets } from "@/app/_components/stored-secrets"
 
 export interface ProxyFormRef {
   submit: () => Promise<void>
@@ -64,7 +65,8 @@ export const ProxyForm = forwardRef<ProxyFormRef, ProxyFormProps>(({ proxy, save
   return (
     <Form {...form}>
       <form onSubmit={submit}>
-        <ProxyFields form={form} labels={labels.proxy} secretPlaceholder={saved ? t("secret_keep_hint") : undefined} />
+        <StoredSecrets secrets={[{ name: "password", label: t("password"), set: proxy.passwordSet }]} onChange={() => form.setFocus("password")} />
+        <ProxyFields form={form} labels={labels.proxy} secretPlaceholder={saved && proxy.passwordSet ? t("secret_keep_hint") : undefined} />
       </form>
     </Form>
   )

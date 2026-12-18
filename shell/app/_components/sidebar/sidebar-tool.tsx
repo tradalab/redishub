@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next"
 import { openExternal } from "@/api/modules"
 import { openConnectionIds, useTabStore } from "@/stores/tab.store"
 import { SidebarOpenConnection } from "@/app/_components/sidebar/sidebar-open-connection"
+import { SidebarNotices } from "@/app/_components/sidebar/sidebar-notices"
 
 function GithubIcon() {
   return (
@@ -106,6 +107,7 @@ export function SidebarTool() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
+          <SidebarNotices />
           <SidebarMenuItem>
             <SettingDialog>
               <SidebarMenuButton tooltip={{ children: t("settings"), hidden: false }} className="px-2.5 md:px-2">

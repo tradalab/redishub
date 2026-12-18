@@ -21,6 +21,13 @@ func NewDeleteLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteLogi
 }
 
 func (l *DeleteLogic) Delete(params *types.IdReq) (*types.Empty, error) {
+	p, err := findPresetOf(l.ctx, l.svcCtx, params.Id)
+	if err != nil {
+		return nil, err
+	}
+	if err := mayChange(l.ctx, l.svcCtx, p.UserID == ""); err != nil {
+		return nil, err
+	}
 	if err := l.svcCtx.SearchPresetModel.Delete(l.ctx, params.Id); err != nil {
 		return nil, err
 	}

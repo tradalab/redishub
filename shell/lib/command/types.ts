@@ -7,6 +7,7 @@ export interface CommandContext {
   }
   connectionId: string
   databaseIdx: number
+  session?: string
   signal?: AbortSignal
   readOnly?: boolean
 }
@@ -16,7 +17,9 @@ export interface CommandResponse {
   status: "success" | "error" | "cancelled"
   stdout?: string
   stderr?: string
+  error?: unknown
   executionTimeMs: number
+  sessionEndedOnDb?: number
 }
 
 export type MiddlewareNext = () => Promise<CommandResponse>

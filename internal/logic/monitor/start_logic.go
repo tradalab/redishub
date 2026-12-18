@@ -9,9 +9,12 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/tradalab/scorix/app"
+	"github.com/tradalab/scorix/kernel"
 
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
@@ -30,7 +33,7 @@ func NewStartLogic(ctx context.Context, svcCtx *svc.ServiceContext) *StartLogic 
 }
 
 func (l *StartLogic) Start(params *types.MonitorReq, out app.Sink[types.MonitorFrame]) error {
-	c, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	c, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return err
 	}
@@ -52,27 +55,13 @@ func (l *StartLogic) Start(params *types.MonitorReq, out app.Sink[types.MonitorF
 		<-ctx.Done()
 		_ = conn.Close()
 	}()
+	var revoked atomic.Value
+	go l.recheck(ctx, cancel, params.ConnectionId, &revoked)
 
-	c.MonitorMu.Lock()
-	prev := c.MonitorCancel
-	c.MonitorActive = true
-	c.MonitorCancel = cancel
-	c.MonitorConn = conn
-	c.MonitorMu.Unlock()
-	if prev != nil {
-		prev()
-	}
+	release := c.StartMonitor(svc.CallerKey(l.ctx), cancel)
 
 	defer func() {
-		c.MonitorMu.Lock()
-		mine := c.MonitorConn == conn
-		if mine {
-			c.MonitorConn = nil
-			c.MonitorActive = false
-			c.MonitorCancel = nil
-		}
-		c.MonitorMu.Unlock()
-
+		mine := release()
 		cancel()
 		_ = conn.Close()
 
@@ -88,6 +77,9 @@ func (l *StartLogic) Start(params *types.MonitorReq, out app.Sink[types.MonitorF
 	for {
 		line, err := br.ReadString('\n')
 		if err != nil {
+			if denied, ok := revoked.Load().(error); ok {
+				return denied
+			}
 			return nil
 		}
 		line = strings.TrimPrefix(strings.TrimRight(line, "\r\n"), "+")
@@ -96,6 +88,23 @@ func (l *StartLogic) Start(params *types.MonitorReq, out app.Sink[types.MonitorF
 		}
 		if err := out.Send(&types.MonitorFrame{Kind: "message", ConnectionId: params.ConnectionId, Line: line}); err != nil {
 			return err
+		}
+	}
+}
+
+func (l *StartLogic) recheck(ctx context.Context, cancel context.CancelFunc, connectionID string, revoked *atomic.Value) {
+	t := time.NewTicker(svc.MonitorRecheck)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := kernel.Can(l.ctx, svc.PermissionAdmin, kernel.Resource{Type: svc.ResourceConnection, ID: connectionID}); err != nil {
+				revoked.Store(err)
+				cancel()
+				return
+			}
 		}
 	}
 }

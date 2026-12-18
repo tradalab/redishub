@@ -14,7 +14,7 @@ type stateLog struct {
 	states []string
 }
 
-func (l *stateLog) record(ev *types.ClientStateEvent) {
+func (l *stateLog) record(_ string, ev *types.ClientStateEvent) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if n := len(l.states); n == 0 || l.states[n-1] != ev.State {

@@ -30,7 +30,7 @@ func (l *HashFieldUpdateLogic) HashFieldUpdate(params *types.KeyHashFieldUpdateR
 		return nil, errors.New("field is required")
 	}
 
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

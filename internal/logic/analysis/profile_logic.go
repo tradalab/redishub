@@ -45,7 +45,7 @@ func NewProfileLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ProfileLo
 }
 
 func (l *ProfileLogic) Profile(req *types.AnalysisProfileReq, out app.Sink[types.AnalysisProfileEvent]) error {
-	cli, err := l.svcCtx.RedisManager.Get(req.ConnectionId, int(req.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, req.ConnectionId, int(req.DatabaseIndex))
 	if err != nil {
 		return err
 	}

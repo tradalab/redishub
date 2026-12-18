@@ -24,7 +24,7 @@ func NewKeyValueUpdateLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Ke
 }
 
 func (l *KeyValueUpdateLogic) KeyValueUpdate(params *types.ClientKeyValueUpdateReq) (*types.Empty, error) {
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

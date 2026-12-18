@@ -23,7 +23,10 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useDebounce } from "@/hooks/use-debounce"
 import { usePresetDelete, usePresetList, usePresetUpsert } from "@/hooks/api/preset.api"
-import type { KeyFilter, SearchPresetItem } from "@/types"
+import { useHolds } from "@/hooks/use-access"
+import { CONNECTION_WRITE, mayChangePreset } from "@/lib/access"
+import { isWebMode } from "@/lib/scorix"
+import type { KeyFilter, ScorixPermission, SearchPresetItem } from "@/types"
 
 export const emptyFilters = (): KeyFilter[] => [{ pattern: "", mode: "substring", exclude: false, ignore_case: true }]
 
@@ -32,6 +35,8 @@ const MODES = ["substring", "glob", "regex"] as const
 const KEY_TYPES = ["string", "list", "set", "zset", "hash", "stream", "rejson-rl", "graphdata"] as const
 
 const ANY_TYPE = "__any__"
+
+const SHARES_PRESETS: ScorixPermission[] = [CONNECTION_WRITE]
 
 type Props = {
   filters: KeyFilter[]
@@ -67,6 +72,9 @@ export function KeyFilterBar({
   const savePreset = usePresetUpsert()
   const deletePreset = usePresetDelete()
   const [presetName, setPresetName] = useState("")
+  const [shareNew, setShareNew] = useState(false)
+  const mayShare = useHolds(SHARES_PRESETS)?.[0] ?? false
+  const web = isWebMode()
 
   const [local, setLocal] = useState<KeyFilter[]>(filters)
   const debounced = useDebounce(local, 300)
@@ -103,8 +111,10 @@ export function KeyFilterBar({
   const saveCurrent = async () => {
     const name = presetName.trim()
     if (!name || savePreset.isPending) return
-    const existing = presets.find(p => p.name === name)
-    await savePreset.mutateAsync({ id: existing?.id ?? "", name, filters: local, match_all: matchAll, key_type: keyType })
+    const wanted = mayShare && shareNew
+    const existing = presets.find(p => p.name === name && (!web || p.shared === wanted) && mayChangePreset(p, mayShare))
+    const shared = web ? wanted : (existing?.shared ?? false)
+    await savePreset.mutateAsync({ id: existing?.id ?? "", name, filters: local, match_all: matchAll, key_type: keyType, shared })
     setPresetName("")
   }
 
@@ -226,10 +236,19 @@ export function KeyFilterBar({
                       <Button size="sm" variant="ghost" className="h-7 flex-1 justify-start px-2 text-xs font-normal" onClick={() => applyPreset(p)}>
                         <BookmarkIcon className="h-3 w-3 shrink-0 opacity-60" />
                         <span className="truncate">{p.name}</span>
+                        {web && (
+                          <Badge variant={p.shared ? "secondary" : "outline"} className="ml-auto h-4 px-1 text-[10px]">
+                            {p.shared ? t("preset_shared") : t("preset_mine")}
+                          </Badge>
+                        )}
                       </Button>
-                      <Button size="icon-sm" variant="ghost" onClick={() => deletePreset.mutate(p.id)} title={t("delete")}>
-                        <XIcon />
-                      </Button>
+                      {mayChangePreset(p, mayShare) ? (
+                        <Button size="icon-sm" variant="ghost" onClick={() => deletePreset.mutate(p.id)} title={t("delete")}>
+                          <XIcon />
+                        </Button>
+                      ) : (
+                        <span className="size-7 shrink-0" />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -249,6 +268,15 @@ export function KeyFilterBar({
                   {t("preset_save")}
                 </Button>
               </div>
+
+              {web && mayShare && (
+                <div className="flex items-center gap-2">
+                  <Switch id="preset-share" checked={shareNew} onCheckedChange={v => setShareNew(!!v)} />
+                  <Label htmlFor="preset-share" className="text-xs font-normal">
+                    {t("preset_share_everyone")}
+                  </Label>
+                </div>
+              )}
 
               {savePreset.isError && <p className="text-[11px] leading-snug text-destructive">{(savePreset.error as Error)?.message}</p>}
             </div>

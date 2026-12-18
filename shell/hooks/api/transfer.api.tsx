@@ -107,7 +107,7 @@ export function useImportKeys(connectionId: string, databaseIdx: number) {
         let token = ""
         for (let off = 0; off === 0 || off < file.size; off += UPLOAD_CHUNK) {
           const chunk = new Uint8Array(await file.slice(off, off + UPLOAD_CHUNK).arrayBuffer())
-          token = (await transfer.upload({ upload: token, data: toBase64(chunk) })).upload
+          token = (await transfer.upload({ connection_id: connectionId, upload: token, data: toBase64(chunk) })).upload
           const pct = file.size ? Math.round((Math.min(file.size, off + UPLOAD_CHUNK) / file.size) * 100) : 100
           toast.add({ id, title: t("import_uploading", { pct }), type: "loading" })
         }
@@ -118,7 +118,7 @@ export function useImportKeys(connectionId: string, databaseIdx: number) {
         return ""
       }
     },
-    [t]
+    [connectionId, t]
   )
 
   const run = useCallback(

@@ -27,8 +27,12 @@ func (l *ListLogic) List(params *types.Empty) (*types.SearchPresetListRes, error
 		return nil, err
 	}
 
+	me := svc.CallerKey(l.ctx)
 	items := make([]types.SearchPresetItem, 0, len(rows))
 	for _, r := range rows {
+		if r.UserID != "" && r.UserID != me {
+			continue
+		}
 		var filters []types.KeyFilter
 		if r.Filters != "" {
 			_ = json.Unmarshal([]byte(r.Filters), &filters)
@@ -42,6 +46,7 @@ func (l *ListLogic) List(params *types.Empty) (*types.SearchPresetListRes, error
 			KeyType:   r.KeyType,
 			CreatedAt: r.CreatedAt.Unix(),
 			UpdatedAt: r.UpdatedAt.Unix(),
+			Shared:    r.UserID == "",
 		})
 	}
 

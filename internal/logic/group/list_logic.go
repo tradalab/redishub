@@ -26,8 +26,16 @@ func (l *ListLogic) List(params *types.Empty) (*types.GroupListRes, error) {
 		return nil, err
 	}
 
+	visible, err := l.svcCtx.VisibleGroups(l.ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	var items []types.GroupItem
 	for _, g := range groups {
+		if !visible(g.ID) {
+			continue
+		}
 		items = append(items, types.GroupItem{
 			Id:        g.ID,
 			Name:      g.Name,

@@ -60,6 +60,24 @@ frontend, `in` is the frontend to Go.
 | `preset:upsert` | `SearchPresetUpsertReq` | `UpsertRes` | unary | - | - |
 | `preset:delete` | `IdReq` | `Empty` | unary | - | - |
 
+## pin
+
+### Commands
+
+| Command | Request | Reply | Arity | Middleware | MCP |
+|---|---|---|---|---|---|
+| `pin:list` | `Empty` | `UserConnectionListRes` | unary | - | - |
+| `pin:set` | `UserConnectionPinReq` | `Empty` | unary | - | - |
+
+## prefs
+
+### Commands
+
+| Command | Request | Reply | Arity | Middleware | MCP |
+|---|---|---|---|---|---|
+| `prefs:list` | `Empty` | `UserSettingListRes` | unary | - | - |
+| `prefs:set` | `UserSettingSetReq` | `Empty` | unary | - | - |
+
 ## key
 
 ### Commands
@@ -196,4 +214,23 @@ frontend, `in` is the frontend to Go.
 | `transfer:inspect` | `TransferInspectReq` | `TransferInspectRes` | unary | - | - |
 | `transfer:import` | `TransferImportReq` | `TransferProgressEvent` | server-stream | - | - |
 | `transfer:upload` | `TransferUploadReq` | `TransferUploadRes` | unary | - | - |
+
+## credential
+
+### Commands
+
+| Command | Request | Reply | Arity | Middleware | MCP |
+|---|---|---|---|---|---|
+| `credential:get` | `CredentialGetReq` | `CredentialReq` | unary | - | - |
+| `credential:save` | `CredentialReq` | `Empty` | unary | - | - |
+| `credential:delete` | `CredentialGetReq` | `Empty` | unary | - | - |
+
+## access
+
+### Commands
+
+| Command | Request | Reply | Arity | Middleware | MCP |
+|---|---|---|---|---|---|
+| `access:who` | `AccessWhoReq` | `AccessWhoRes` | unary | - | - |
+| `access:people` | `AccessPeopleReq` | `AccessPeopleRes` | unary | - | - |
 

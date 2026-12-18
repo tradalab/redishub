@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 
 	"github.com/tradalab/rdms/internal/config"
+	"github.com/tradalab/rdms/internal/svc/authlocales"
 	// scorix:model:imports:start
 	"github.com/jmoiron/sqlx"
 	"github.com/tradalab/rdms/idl/migration"
@@ -14,6 +15,9 @@ import (
 	_ "modernc.org/sqlite"
 	// scorix:model:imports:end
 	"github.com/tradalab/scorix/app"
+	"github.com/tradalab/scorix/auth"
+	"github.com/tradalab/scorix/auth/identity/sqlstore/provider"
+	"github.com/tradalab/scorix/authz"
 	"github.com/tradalab/scorix/module/store"
 )
 
@@ -25,26 +29,50 @@ type ServiceContext struct {
 	// Web mode serves remote browsers, so nothing may open a dialog or write a path on this host.
 	Web bool
 	// scorix:model:fields:start
-	ConnectionModel   model.ConnectionModel
-	SshModel          model.SshModel
-	TlsModel          model.TlsModel
-	ProxyModel        model.ProxyModel
-	GroupModel        model.GroupModel
-	SearchPresetModel model.SearchPresetModel
+	ConnectionModel           model.ConnectionModel
+	SshModel                  model.SshModel
+	TlsModel                  model.TlsModel
+	ProxyModel                model.ProxyModel
+	GroupModel                model.GroupModel
+	SearchPresetModel         model.SearchPresetModel
+	ConnectionCredentialModel model.ConnectionCredentialModel
+	UserConnectionModel       model.UserConnectionModel
+	UserSettingModel          model.UserSettingModel
 	// scorix:model:fields:end
 
 	emit   func(name string, data any)
 	emitTo func(client app.ClientID, name string, data any) bool
 	on     func(name string, fn func(context.Context, json.RawMessage))
+
+	Authz     func() *authz.Authorizer
+	Directory func() auth.Directory
+
+	watching watchers
 }
 
-func NewServiceContext(a *app.App) *ServiceContext {
+const (
+	SignInTitle   = "RedisHub"
+	SignInLogoURL = "https://redishub.tradalab.com/logo/ui.svg"
+	signInCSS     = "body{font-family:ui-sans-serif,system-ui,sans-serif;background:#fafafa;color:#0a0a0a}" +
+		"main{border:1px solid #e5e5e5;border-radius:0;box-shadow:none}input{border:1px solid #e5e5e5;border-radius:0}" +
+		"button,.btn{border-radius:0}button{background:#171717;border-color:#171717;color:#fafafa}a{color:#171717}"
+)
+
+func AuthPages() auth.Pages {
+	return auth.Pages{Locales: authlocales.FS, Title: SignInTitle, LogoURL: SignInLogoURL, CSS: signInCSS}
+}
+
+func NewServiceContext(a *app.App, ao auth.Options) *ServiceContext {
 	initSecretCodec()
 	// scorix:model:init:start
 	sqlxMod := scorixsqlx.New(scorixsqlx.WithMigrations(migration.FS, migration.Dir), scorixsqlx.WithDriver("sqlite"))
 	sqlxMod.RegisterDriver("sqlite", func(dsn string) (*sqlx.DB, error) { return sqlx.Connect("sqlite", dsn) })
 	a.Module(sqlxMod)
 	// scorix:model:init:end
+	ao.Store = provider.New(sqlxMod.SQL, "sqlite")
+	ao.Pages = AuthPages()
+	users := auth.New(ao)
+	a.UseAuth(users)
 	st := store.New()
 	a.Module(st)
 	return &ServiceContext{
@@ -53,16 +81,21 @@ func NewServiceContext(a *app.App) *ServiceContext {
 		sqlx:         sqlxMod,
 		Store:        st,
 		// scorix:model:assigns:start
-		ConnectionModel:   model.NewConnectionModel(sqlxMod.Conn),
-		SshModel:          model.NewSshModel(sqlxMod.Conn),
-		TlsModel:          model.NewTlsModel(sqlxMod.Conn),
-		ProxyModel:        model.NewProxyModel(sqlxMod.Conn),
-		GroupModel:        model.NewGroupModel(sqlxMod.Conn),
-		SearchPresetModel: model.NewSearchPresetModel(sqlxMod.Conn),
+		ConnectionModel:           model.NewConnectionModel(sqlxMod.Conn),
+		SshModel:                  model.NewSshModel(sqlxMod.Conn),
+		TlsModel:                  model.NewTlsModel(sqlxMod.Conn),
+		ProxyModel:                model.NewProxyModel(sqlxMod.Conn),
+		GroupModel:                model.NewGroupModel(sqlxMod.Conn),
+		SearchPresetModel:         model.NewSearchPresetModel(sqlxMod.Conn),
+		ConnectionCredentialModel: model.NewConnectionCredentialModel(sqlxMod.Conn),
+		UserConnectionModel:       model.NewUserConnectionModel(sqlxMod.Conn),
+		UserSettingModel:          model.NewUserSettingModel(sqlxMod.Conn),
 		// scorix:model:assigns:end
-		emit:   a.Emit,
-		emitTo: a.EmitTo,
-		on:     func(name string, fn func(context.Context, json.RawMessage)) { a.Event(name, fn) },
+		emit:      a.Emit,
+		emitTo:    a.EmitTo,
+		on:        func(name string, fn func(context.Context, json.RawMessage)) { a.Event(name, fn) },
+		Authz:     a.Authz,
+		Directory: users.Directory,
 	}
 }
 

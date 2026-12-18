@@ -21,7 +21,7 @@ func NewKeyNameUpdateLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Key
 }
 
 func (l *KeyNameUpdateLogic) KeyNameUpdate(params *types.ClientKeyNameUpdateReq) (*types.Empty, error) {
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

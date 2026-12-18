@@ -6,11 +6,15 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@tradalab/lyra/ui"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@tradalab/lyra/ui"
 
-import { ConnectionReq as ConnectionDO } from "@/types"
+import { ConnectionReq as ConnectionDO, ScorixPermission } from "@/types"
+import { useHolds } from "@/hooks/use-access"
+import { CONNECTION_ADMIN } from "@/lib/access"
 
 import { ConnectionForm, ConnectionFormRef, PendingState } from "./connection.form"
 import { Spinner } from "@tradalab/lyra/ui"
 import { PlugIcon, SaveIcon } from "lucide-react"
+
+const ADMIN_EVERYWHERE: ScorixPermission[] = [CONNECTION_ADMIN]
 
 export type Props = {
   open: boolean
@@ -22,6 +26,7 @@ export function ConnectionDialog({ open, onOpenChange, connection }: Props) {
   const { t } = useTranslation()
 
   const formRef = useRef<ConnectionFormRef>(null)
+  const adminEverywhere = useHolds(ADMIN_EVERYWHERE)?.[0] ?? false
 
   const [pending, setPending] = useState<PendingState>({
     save: false,
@@ -43,13 +48,15 @@ export function ConnectionDialog({ open, onOpenChange, connection }: Props) {
           <DialogTitle className="text-sm">{isEdit ? t("update_connection") : t("new_connection")}</DialogTitle>
         </DialogHeader>
 
-        <ConnectionForm ref={formRef} connection={connection} onPendingChange={setPending} />
+        <ConnectionForm ref={formRef} connection={connection} onPendingChange={setPending} adminEverywhere={adminEverywhere} />
 
         <DialogFooter className="p-2 border-t flex gap-2">
-          <Button size="sm" variant="outline" disabled={pending.test} onClick={() => formRef.current?.testConn()}>
-            {pending.test ? <Spinner /> : <PlugIcon />}
-            {t("test_conn")}
-          </Button>
+          {adminEverywhere && (
+            <Button size="sm" variant="outline" disabled={pending.test} onClick={() => formRef.current?.testConn()}>
+              {pending.test ? <Spinner /> : <PlugIcon />}
+              {t("test_conn")}
+            </Button>
+          )}
           <DialogClose asChild>
             <Button size="sm" variant="outline" disabled={pending.save || pending.test}>
               {t("cancel")}

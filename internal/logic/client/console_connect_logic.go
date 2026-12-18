@@ -3,6 +3,9 @@ package client
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"fmt"
 
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
@@ -21,7 +24,14 @@ func NewConsoleConnectLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Co
 }
 
 func (l *ConsoleConnectLogic) ConsoleConnect(params *types.ClientConnectReq) (*types.Empty, error) {
-	if _, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex)); err != nil {
+	conn, err := l.svcCtx.ConnectionModel.FindOne(l.ctx, params.ConnectionId)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("connection not found: %s", params.ConnectionId)
+		}
+		return nil, err
+	}
+	if _, err := l.svcCtx.Dial(l.ctx, conn, int(params.DatabaseIndex)); err != nil {
 		return nil, err
 	}
 	return &types.Empty{}, nil

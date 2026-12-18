@@ -12,7 +12,10 @@ import (
 
 var _ ConnectionModel = (*customConnectionModel)(nil)
 
-const connectionUngroupSQL = "UPDATE `connection` SET `group_id` = '', `sort_order` = `sort_order` + ?, `updated_at` = ? WHERE `group_id` = ? AND `deleted_at` IS NULL"
+const (
+	connectionUngroupSQL   = "UPDATE `connection` SET `group_id` = '', `sort_order` = `sort_order` + ?, `updated_at` = ? WHERE `group_id` = ? AND `deleted_at` IS NULL"
+	connectionSetLastDbSQL = "UPDATE `connection` SET `last_db` = ? WHERE `id` = ? AND `deleted_at` IS NULL"
+)
 
 var connectionOrder = order.Spec{
 	Table:         "connection",
@@ -28,6 +31,7 @@ type (
 		NextSortOrder(ctx context.Context, groupID string) (int64, error)
 		Reorder(ctx context.Context, groupID string, ids []string) error
 		Ungroup(ctx context.Context, groupID string) error
+		SetLastDbKeepingUpdatedAt(ctx context.Context, id string, db int64) error
 	}
 
 	customConnectionModel struct {
@@ -56,6 +60,12 @@ func (m *customConnectionModel) Ungroup(ctx context.Context, groupID string) err
 	}
 	conn := scorixsqlx.From(ctx, m.conn)
 	_, err = conn.ExecContext(ctx, conn.Rebind(connectionUngroupSQL), offset, time.Now(), groupID)
+	return err
+}
+
+func (m *customConnectionModel) SetLastDbKeepingUpdatedAt(ctx context.Context, id string, db int64) error {
+	conn := scorixsqlx.From(ctx, m.conn)
+	_, err := conn.ExecContext(ctx, conn.Rebind(connectionSetLastDbSQL), db, id)
 	return err
 }
 

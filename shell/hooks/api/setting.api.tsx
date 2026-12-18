@@ -5,18 +5,37 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "@tradalab/lyra/ui"
 import { useTranslation } from "react-i18next"
 import { store } from "@/api/modules"
+import { prefs } from "@/api"
+import { webModeReady } from "@/lib/scorix"
 
 const QUERY_KEY = ["settings"] as const
 
 type Settings = Record<string, string>
 
+export const USER_SETTINGS = ["language", "theme"]
+
+const keptPerUser = async (key: string) => USER_SETTINGS.includes(key) && (await webModeReady().catch(() => false))
+
+async function readSettings(): Promise<Settings> {
+  const all = await store.all()
+  const shared = Object.fromEntries(Object.entries(all ?? {}).filter((e): e is [string, string] => typeof e[1] === "string"))
+  if (!(await webModeReady().catch(() => false))) return shared
+  const own = ((await prefs.list({})).items ?? []).filter(p => USER_SETTINGS.includes(p.name) && p.value !== "")
+  return { ...shared, ...Object.fromEntries(own.map(p => [p.name, p.value])) }
+}
+
+async function writeSetting(key: string, value: string): Promise<void> {
+  if (await keptPerUser(key)) {
+    await prefs.set({ name: key, value })
+    return
+  }
+  await store.set({ key, value })
+}
+
 function useSettingsQuery() {
   return useQuery<Settings>({
     queryKey: QUERY_KEY,
-    queryFn: async () => {
-      const all = await store.all()
-      return Object.fromEntries(Object.entries(all ?? {}).filter((e): e is [string, string] => typeof e[1] === "string"))
-    },
+    queryFn: readSettings,
     staleTime: Infinity,
   })
 }
@@ -39,7 +58,7 @@ export function useSetting(key: string, options?: { silent?: boolean }) {
   const value = q.data?.[key]
 
   const { mutateAsync } = useMutation({
-    mutationFn: ({ key, value }: { key: string; value: string }) => store.set({ key, value }),
+    mutationFn: ({ key, value }: { key: string; value: string }) => writeSetting(key, value),
     onMutate: ({ key, value }) => {
       qc.setQueryData<Settings>(QUERY_KEY, prev => ({ ...prev, [key]: value }))
     },

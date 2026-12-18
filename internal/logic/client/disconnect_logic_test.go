@@ -30,7 +30,7 @@ func TestDisconnectClosesEveryDatabase(t *testing.T) {
 		t.Fatalf("Disconnect: %v", err)
 	}
 	for _, db := range []int{0, 3} {
-		if _, err := svcCtx.RedisManager.Get("c1", db); err == nil {
+		if _, err := svcCtx.RedisManager.Get(context.Background(), "c1", db); err == nil {
 			t.Errorf("db %d still open after Disconnect", db)
 		}
 	}

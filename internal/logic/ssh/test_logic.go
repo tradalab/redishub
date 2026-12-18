@@ -10,6 +10,7 @@ import (
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
 	"github.com/tradalab/scorix/netx"
+	"github.com/tradalab/scorix/redact"
 )
 
 type TestLogic struct {
@@ -39,15 +40,9 @@ func (l *TestLogic) Test(params *types.SshReq) (*types.Empty, error) {
 
 	if params.Id != "" && (s.Password == "" || s.PrivateKey == "" || s.Passphrase == "") {
 		if stored, err := l.svcCtx.SshModel.FindOne(l.ctx, params.Id); err == nil {
-			if s.Password == "" {
-				s.Password = stored.Password
-			}
-			if s.PrivateKey == "" {
-				s.PrivateKey = stored.PrivateKey
-			}
-			if s.Passphrase == "" {
-				s.Passphrase = stored.Passphrase
-			}
+			redact.KeepString(&s.Password, stored.Password)
+			redact.KeepString(&s.PrivateKey, stored.PrivateKey)
+			redact.KeepString(&s.Passphrase, stored.Passphrase)
 		}
 	}
 

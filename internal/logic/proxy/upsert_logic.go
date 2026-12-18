@@ -9,6 +9,7 @@ import (
 	"github.com/tradalab/rdms/internal/model"
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
+	"github.com/tradalab/scorix/redact"
 )
 
 type UpsertLogic struct {
@@ -46,9 +47,8 @@ func (l *UpsertLogic) Upsert(params *types.ProxyReq) (*types.UpsertRes, error) {
 	p.Port = int64(params.Port)
 	p.Username = params.Username
 
-	if isNew || params.Password != "" {
-		p.Password = params.Password
-	}
+	redact.KeepString(&params.Password, p.Password)
+	p.Password = params.Password
 
 	if isNew {
 		if _, err := l.svcCtx.ProxyModel.Insert(l.ctx, p); err != nil {

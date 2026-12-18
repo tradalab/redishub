@@ -31,7 +31,7 @@ func (l *ZSetMemberUpdateLogic) ZSetMemberUpdate(params *types.KeyZSetMemberUpda
 		return nil, errors.New("member is required")
 	}
 
-	cli, err := l.svcCtx.RedisManager.Get(params.ConnectionId, int(params.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, params.ConnectionId, int(params.DatabaseIndex))
 	if err != nil {
 		return nil, err
 	}

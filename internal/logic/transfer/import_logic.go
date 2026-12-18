@@ -30,7 +30,7 @@ func NewImportLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ImportLogi
 }
 
 func (l *ImportLogic) Import(req *types.TransferImportReq, out app.Sink[types.TransferProgressEvent]) error {
-	cli, err := l.svcCtx.RedisManager.Get(req.ConnectionId, int(req.DatabaseIndex))
+	cli, err := l.svcCtx.RedisManager.Get(l.ctx, req.ConnectionId, int(req.DatabaseIndex))
 	if err != nil {
 		return err
 	}

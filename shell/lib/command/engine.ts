@@ -41,6 +41,7 @@ export class CommandEngine {
       database_index: ctx.databaseIdx,
       id: ctx.id,
       command: ctx.raw,
+      session: ctx.session ?? "",
     })
 
     const onAbort = () => stream.cancel()
@@ -48,6 +49,8 @@ export class CommandEngine {
 
     let stdout = ""
     let stderr = ""
+    let sessionEndedOnDb: number | undefined
+    let failure: unknown
     let frames = 0
     try {
       for await (const out of stream) {
@@ -55,10 +58,12 @@ export class CommandEngine {
         log("frame", out)
         if (out.stdout) stdout += out.stdout
         if (out.stderr) stderr += out.stderr
+        if (out.session_ended) sessionEndedOnDb = out.database_index
       }
       log("done", { frames, stdout, stderr })
     } catch (err) {
       log("error", err)
+      failure = err
       stderr = (err as Error)?.message || "Command failed"
     } finally {
       ctx.signal?.removeEventListener("abort", onAbort)
@@ -82,7 +87,9 @@ export class CommandEngine {
       status: stderr ? "error" : "success",
       stdout,
       stderr,
+      error: failure,
       executionTimeMs: Date.now() - startTime,
+      ...(sessionEndedOnDb === undefined ? {} : { sessionEndedOnDb }),
     }
   }
 }

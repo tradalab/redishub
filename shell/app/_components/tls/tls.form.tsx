@@ -8,6 +8,7 @@ import { toast } from "@tradalab/lyra/ui"
 import { useDeleteTls, useUpsertTls } from "@/hooks/api/tls.api"
 import { useConfigLabels } from "@/hooks/use-config-labels"
 import { TlsReq as TlsDO } from "@/types"
+import { StoredSecrets } from "@/app/_components/stored-secrets"
 
 export interface TlsFormRef {
   submit: () => Promise<void>
@@ -58,7 +59,19 @@ export const TlsForm = forwardRef<TlsFormRef, Props>(({ tls, saved, onSaved, onD
   return (
     <Form {...form}>
       <form onSubmit={submit}>
-        <TlsFields form={form} labels={labels.tls} serverNamePlaceholder="redis.example.com" secretPlaceholder={saved ? t("secret_keep_hint") : undefined} />
+        <StoredSecrets
+          secrets={[{ name: "key", label: t("client_key"), set: tls.keySet }]}
+          onChange={() => {
+            form.setValue("client_auth", true)
+            requestAnimationFrame(() => form.setFocus("key"))
+          }}
+        />
+        <TlsFields
+          form={form}
+          labels={labels.tls}
+          serverNamePlaceholder="redis.example.com"
+          secretPlaceholder={saved && tls.keySet ? t("secret_keep_hint") : undefined}
+        />
       </form>
     </Form>
   )

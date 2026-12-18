@@ -5,15 +5,19 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/tradalab/rdms/internal/logic/access"
 	"github.com/tradalab/rdms/internal/logic/analysis"
 	"github.com/tradalab/rdms/internal/logic/client"
 	"github.com/tradalab/rdms/internal/logic/conn"
 	"github.com/tradalab/rdms/internal/logic/connection"
 	"github.com/tradalab/rdms/internal/logic/console"
+	"github.com/tradalab/rdms/internal/logic/credential"
 	"github.com/tradalab/rdms/internal/logic/graph"
 	"github.com/tradalab/rdms/internal/logic/group"
 	"github.com/tradalab/rdms/internal/logic/key"
 	"github.com/tradalab/rdms/internal/logic/monitor"
+	"github.com/tradalab/rdms/internal/logic/pin"
+	"github.com/tradalab/rdms/internal/logic/prefs"
 	"github.com/tradalab/rdms/internal/logic/preset"
 	"github.com/tradalab/rdms/internal/logic/proxy"
 	"github.com/tradalab/rdms/internal/logic/pubsub"
@@ -24,6 +28,7 @@ import (
 	"github.com/tradalab/rdms/internal/svc"
 	"github.com/tradalab/rdms/internal/types"
 	"github.com/tradalab/scorix/app"
+	"github.com/tradalab/scorix/authz"
 	"github.com/tradalab/scorix/kernel"
 )
 
@@ -44,480 +49,555 @@ func reg[Req any](a *app.App, name string, call func(context.Context, *Req) (any
 
 func RegisterHandlers(a *app.App, svcCtx *svc.ServiceContext) {
 	registerModules(a)
-	a.Rule("client:connect", kernel.Rule{Audit: true})
+	a.Rule("client:connect", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:connect", func(ctx context.Context, r *types.ClientConnectReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewConnectLogic(ctx, svcCtx).Connect(a.(*types.ClientConnectReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:console-connect", kernel.Rule{Audit: true})
+	a.Rule("client:console-connect", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:console-connect", func(ctx context.Context, r *types.ClientConnectReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewConsoleConnectLogic(ctx, svcCtx).ConsoleConnect(a.(*types.ClientConnectReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:disconnect", kernel.Rule{Audit: true})
+	a.Rule("client:disconnect", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:disconnect", func(ctx context.Context, r *types.ClientDisconnectReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewDisconnectLogic(ctx, svcCtx).Disconnect(a.(*types.ClientDisconnectReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:general", kernel.Rule{Audit: true})
+	a.Rule("client:general", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:general", func(ctx context.Context, r *types.ClientGeneralReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewGeneralLogic(ctx, svcCtx).General(a.(*types.ClientGeneralReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:get-slow-query", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("client:get-slow-query", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:get-slow-query", func(ctx context.Context, r *types.ClientGetSlowQueryReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewGetSlowQueryLogic(ctx, svcCtx).GetSlowQuery(a.(*types.ClientGetSlowQueryReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:load-all-keys", kernel.Rule{Audit: true})
+	a.Rule("client:load-all-keys", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:load-all-keys", func(ctx context.Context, r *types.ClientLoadAllKeysReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewLoadAllKeysLogic(ctx, svcCtx).LoadAllKeys(a.(*types.ClientLoadAllKeysReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:load-key-detail", kernel.Rule{Audit: true})
+	a.Rule("client:load-key-detail", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:load-key-detail", func(ctx context.Context, r *types.ClientLoadKeyDetailReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewLoadKeyDetailLogic(ctx, svcCtx).LoadKeyDetail(a.(*types.ClientLoadKeyDetailReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:load-key-value-page", kernel.Rule{Audit: true})
+	a.Rule("client:load-key-value-page", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:load-key-value-page", func(ctx context.Context, r *types.ClientLoadKeyValuePageReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewLoadKeyValuePageLogic(ctx, svcCtx).LoadKeyValuePage(a.(*types.ClientLoadKeyValuePageReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:key-create", kernel.Rule{Audit: true})
+	a.Rule("client:key-create", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:key-create", func(ctx context.Context, r *types.ClientKeyCreateReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewKeyCreateLogic(ctx, svcCtx).KeyCreate(a.(*types.ClientKeyCreateReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:key-delete", kernel.Rule{Audit: true})
+	a.Rule("client:key-delete", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:key-delete", func(ctx context.Context, r *types.ClientKeyDeleteReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewKeyDeleteLogic(ctx, svcCtx).KeyDelete(a.(*types.ClientKeyDeleteReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:key-name-update", kernel.Rule{Audit: true})
+	a.Rule("client:key-name-update", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:key-name-update", func(ctx context.Context, r *types.ClientKeyNameUpdateReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewKeyNameUpdateLogic(ctx, svcCtx).KeyNameUpdate(a.(*types.ClientKeyNameUpdateReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:key-ttl-update", kernel.Rule{Audit: true})
+	a.Rule("client:key-ttl-update", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:key-ttl-update", func(ctx context.Context, r *types.ClientKeyTtlUpdateReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewKeyTtlUpdateLogic(ctx, svcCtx).KeyTtlUpdate(a.(*types.ClientKeyTtlUpdateReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:key-value-update", kernel.Rule{Audit: true})
+	a.Rule("client:key-value-update", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:key-value-update", func(ctx context.Context, r *types.ClientKeyValueUpdateReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewKeyValueUpdateLogic(ctx, svcCtx).KeyValueUpdate(a.(*types.ClientKeyValueUpdateReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:keys-metadata", kernel.Rule{Audit: true})
+	a.Rule("client:keys-metadata", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:keys-metadata", func(ctx context.Context, r *types.ClientKeysMetadataReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewKeysMetadataLogic(ctx, svcCtx).KeysMetadata(a.(*types.ClientKeysMetadataReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:keys-delete-by-prefix", kernel.Rule{Audit: true})
+	a.Rule("client:keys-delete-by-prefix", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	app.RegisterServerStream(a, "client:keys-delete-by-prefix", func(ctx context.Context, req *types.ClientKeysDeleteByPrefixReq, out app.Sink[types.ClientKeysDeleteProgressEvent]) error {
 		return client.NewKeysDeleteByPrefixLogic(ctx, svcCtx).KeysDeleteByPrefix(req, out)
 	})
-	a.Rule("client:keys-scan-by-prefix", kernel.Rule{Audit: true})
+	a.Rule("client:keys-scan-by-prefix", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:keys-scan-by-prefix", func(ctx context.Context, r *types.ClientKeysDeleteByPrefixReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewKeysScanByPrefixLogic(ctx, svcCtx).KeysScanByPrefix(a.(*types.ClientKeysDeleteByPrefixReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:keys-search", kernel.Rule{Audit: true})
+	a.Rule("client:keys-search", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	app.RegisterServerStream(a, "client:keys-search", func(ctx context.Context, req *types.ClientKeysSearchReq, out app.Sink[types.ClientKeysSearchEvent]) error {
 		return client.NewKeysSearchLogic(ctx, svcCtx).KeysSearch(req, out)
 	})
-	a.Rule("client:search-keys", kernel.Rule{Audit: true})
+	a.Rule("client:search-keys", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:search-keys", func(ctx context.Context, r *types.ClientSearchKeysReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewSearchKeysLogic(ctx, svcCtx).SearchKeys(a.(*types.ClientSearchKeysReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:set-read-only", kernel.Rule{Audit: true})
+	a.Rule("client:set-read-only", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:set-read-only", func(ctx context.Context, r *types.ClientSetReadOnlyReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewSetReadOnlyLogic(ctx, svcCtx).SetReadOnly(a.(*types.ClientSetReadOnlyReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:states", kernel.Rule{Audit: true})
+	a.Rule("client:states", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, ResourceList: "connection", ListKey: "connection_id"})
 	reg(a, "client:states", func(ctx context.Context, r *types.Empty) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewStatesLogic(ctx, svcCtx).States(a.(*types.Empty))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("client:probe", kernel.Rule{Audit: true})
+	a.Rule("client:probe", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "client:probe", func(ctx context.Context, r *types.ClientProbeReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return client.NewProbeLogic(ctx, svcCtx).Probe(a.(*types.ClientProbeReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("conn:test", kernel.Rule{Audit: true})
+	a.Rule("conn:test", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectReadonly})
 	reg(a, "conn:test", func(ctx context.Context, r *types.ConnectionReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return conn.NewTestLogic(ctx, svcCtx).Test(a.(*types.ConnectionReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("preset:list", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("preset:list", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, ResourceList: "connection", FilterInHandler: true})
 	reg(a, "preset:list", func(ctx context.Context, r *types.Empty) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return preset.NewListLogic(ctx, svcCtx).List(a.(*types.Empty))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("preset:upsert", kernel.Rule{Audit: true})
+	a.Rule("preset:upsert", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectMutating, ResourceList: "connection", FilterInHandler: true})
 	reg(a, "preset:upsert", func(ctx context.Context, r *types.SearchPresetUpsertReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return preset.NewUpsertLogic(ctx, svcCtx).Upsert(a.(*types.SearchPresetUpsertReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("preset:delete", kernel.Rule{Audit: true, Effect: kernel.EffectDestructive})
+	a.Rule("preset:delete", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectDestructive, ResourceList: "connection", FilterInHandler: true})
 	reg(a, "preset:delete", func(ctx context.Context, r *types.IdReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return preset.NewDeleteLogic(ctx, svcCtx).Delete(a.(*types.IdReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:hash-field-del", kernel.Rule{Audit: true})
+	a.Rule("pin:list", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, ResourceList: "connection", FilterInHandler: true})
+	reg(a, "pin:list", func(ctx context.Context, r *types.Empty) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return pin.NewListLogic(ctx, svcCtx).List(a.(*types.Empty))
+		}
+		return h(ctx, r)
+	})
+	a.Rule("pin:set", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
+	reg(a, "pin:set", func(ctx context.Context, r *types.UserConnectionPinReq) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return pin.NewSetLogic(ctx, svcCtx).Set(a.(*types.UserConnectionPinReq))
+		}
+		return h(ctx, r)
+	})
+	a.Rule("prefs:list", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, ResourceList: "connection", FilterInHandler: true})
+	reg(a, "prefs:list", func(ctx context.Context, r *types.Empty) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return prefs.NewListLogic(ctx, svcCtx).List(a.(*types.Empty))
+		}
+		return h(ctx, r)
+	})
+	a.Rule("prefs:set", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectIdempotent, ResourceList: "connection", FilterInHandler: true})
+	reg(a, "prefs:set", func(ctx context.Context, r *types.UserSettingSetReq) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return prefs.NewSetLogic(ctx, svcCtx).Set(a.(*types.UserSettingSetReq))
+		}
+		return h(ctx, r)
+	})
+	a.Rule("key:hash-field-del", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:hash-field-del", func(ctx context.Context, r *types.KeyHashFieldDelReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewHashFieldDelLogic(ctx, svcCtx).HashFieldDel(a.(*types.KeyHashFieldDelReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:hash-field-update", kernel.Rule{Audit: true})
+	a.Rule("key:hash-field-update", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:hash-field-update", func(ctx context.Context, r *types.KeyHashFieldUpdateReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewHashFieldUpdateLogic(ctx, svcCtx).HashFieldUpdate(a.(*types.KeyHashFieldUpdateReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:list-item-del", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("key:list-item-del", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:list-item-del", func(ctx context.Context, r *types.KeyListItemDelReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewListItemDelLogic(ctx, svcCtx).ListItemDel(a.(*types.KeyListItemDelReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:list-item-update", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("key:list-item-update", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:list-item-update", func(ctx context.Context, r *types.KeyListItemUpdateReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewListItemUpdateLogic(ctx, svcCtx).ListItemUpdate(a.(*types.KeyListItemUpdateReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:load", kernel.Rule{Audit: true})
+	a.Rule("key:load", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:load", func(ctx context.Context, r *types.KeyLoadReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewLoadLogic(ctx, svcCtx).Load(a.(*types.KeyLoadReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:set-member-del", kernel.Rule{Audit: true})
+	a.Rule("key:set-member-del", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:set-member-del", func(ctx context.Context, r *types.KeySetMemberDelReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewSetMemberDelLogic(ctx, svcCtx).SetMemberDel(a.(*types.KeySetMemberDelReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:set-member-update", kernel.Rule{Audit: true})
+	a.Rule("key:set-member-update", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:set-member-update", func(ctx context.Context, r *types.KeySetMemberUpdateReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewSetMemberUpdateLogic(ctx, svcCtx).SetMemberUpdate(a.(*types.KeySetMemberUpdateReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:stream-entry-del", kernel.Rule{Audit: true})
+	a.Rule("key:stream-entry-del", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:stream-entry-del", func(ctx context.Context, r *types.KeyStreamEntryDelReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewStreamEntryDelLogic(ctx, svcCtx).StreamEntryDel(a.(*types.KeyStreamEntryDelReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:z-set-member-del", kernel.Rule{Audit: true})
+	a.Rule("key:z-set-member-del", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:z-set-member-del", func(ctx context.Context, r *types.KeyZSetMemberDelReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewZSetMemberDelLogic(ctx, svcCtx).ZSetMemberDel(a.(*types.KeyZSetMemberDelReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("key:z-set-member-update", kernel.Rule{Audit: true})
+	a.Rule("key:z-set-member-update", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "key:z-set-member-update", func(ctx context.Context, r *types.KeyZSetMemberUpdateReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return key.NewZSetMemberUpdateLogic(ctx, svcCtx).ZSetMemberUpdate(a.(*types.KeyZSetMemberUpdateReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("monitor:start", kernel.Rule{Audit: true})
+	a.Rule("monitor:start", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	app.RegisterServerStream(a, "monitor:start", func(ctx context.Context, req *types.MonitorReq, out app.Sink[types.MonitorFrame]) error {
 		return monitor.NewStartLogic(ctx, svcCtx).Start(req, out)
 	})
-	a.Rule("monitor:stop", kernel.Rule{Audit: true})
+	a.Rule("monitor:stop", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "monitor:stop", func(ctx context.Context, r *types.MonitorReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return monitor.NewStopLogic(ctx, svcCtx).Stop(a.(*types.MonitorReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("monitor:status", kernel.Rule{Audit: true})
+	a.Rule("monitor:status", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "monitor:status", func(ctx context.Context, r *types.MonitorReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return monitor.NewStatusLogic(ctx, svcCtx).Status(a.(*types.MonitorReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("pubsub:stream", kernel.Rule{Audit: true})
+	a.Rule("pubsub:stream", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	app.RegisterServerStream(a, "pubsub:stream", func(ctx context.Context, req *types.PubSubStreamReq, out app.Sink[types.PubsubMessageEvent]) error {
 		return pubsub.NewStreamLogic(ctx, svcCtx).Stream(req, out)
 	})
-	a.Rule("pubsub:subscribe", kernel.Rule{Audit: true})
+	a.Rule("pubsub:subscribe", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "pubsub:subscribe", func(ctx context.Context, r *types.PubSubSubscribeReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return pubsub.NewSubscribeLogic(ctx, svcCtx).Subscribe(a.(*types.PubSubSubscribeReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("pubsub:unsubscribe", kernel.Rule{Audit: true})
+	a.Rule("pubsub:unsubscribe", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectIdempotent, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "pubsub:unsubscribe", func(ctx context.Context, r *types.PubSubSubscribeReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return pubsub.NewUnsubscribeLogic(ctx, svcCtx).Unsubscribe(a.(*types.PubSubSubscribeReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("pubsub:publish", kernel.Rule{Audit: true})
+	a.Rule("pubsub:publish", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "pubsub:publish", func(ctx context.Context, r *types.PubSubPublishReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return pubsub.NewPublishLogic(ctx, svcCtx).Publish(a.(*types.PubSubPublishReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("console:exec", kernel.Rule{Audit: true})
+	a.Rule("console:exec", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	app.RegisterServerStream(a, "console:exec", func(ctx context.Context, req *types.ConsoleInputEvent, out app.Sink[types.ConsoleOutputEvent]) error {
 		return console.NewExecLogic(ctx, svcCtx).Exec(req, out)
 	})
-	a.Rule("proxy:list", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("proxy:list", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectReadonly})
 	reg(a, "proxy:list", func(ctx context.Context, r *types.Empty) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return proxy.NewListLogic(ctx, svcCtx).List(a.(*types.Empty))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("proxy:upsert", kernel.Rule{Audit: true})
+	a.Rule("proxy:upsert", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectMutating})
 	reg(a, "proxy:upsert", func(ctx context.Context, r *types.ProxyReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return proxy.NewUpsertLogic(ctx, svcCtx).Upsert(a.(*types.ProxyReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("proxy:delete", kernel.Rule{Audit: true, Effect: kernel.EffectDestructive})
+	a.Rule("proxy:delete", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectDestructive})
 	reg(a, "proxy:delete", func(ctx context.Context, r *types.IdReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return proxy.NewDeleteLogic(ctx, svcCtx).Delete(a.(*types.IdReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("ssh:list", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("ssh:list", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectReadonly})
 	reg(a, "ssh:list", func(ctx context.Context, r *types.Empty) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return ssh.NewListLogic(ctx, svcCtx).List(a.(*types.Empty))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("ssh:test", kernel.Rule{Audit: true})
+	a.Rule("ssh:test", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectReadonly})
 	reg(a, "ssh:test", func(ctx context.Context, r *types.SshReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return ssh.NewTestLogic(ctx, svcCtx).Test(a.(*types.SshReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("ssh:upsert", kernel.Rule{Audit: true})
+	a.Rule("ssh:upsert", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectMutating})
 	reg(a, "ssh:upsert", func(ctx context.Context, r *types.SshReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return ssh.NewUpsertLogic(ctx, svcCtx).Upsert(a.(*types.SshReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("ssh:trust", kernel.Rule{Audit: true})
+	a.Rule("ssh:trust", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectIdempotent})
 	reg(a, "ssh:trust", func(ctx context.Context, r *types.SshTrustReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return ssh.NewTrustLogic(ctx, svcCtx).Trust(a.(*types.SshTrustReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("ssh:delete", kernel.Rule{Audit: true, Effect: kernel.EffectDestructive})
+	a.Rule("ssh:delete", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectDestructive})
 	reg(a, "ssh:delete", func(ctx context.Context, r *types.IdReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return ssh.NewDeleteLogic(ctx, svcCtx).Delete(a.(*types.IdReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("tls:list", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("tls:list", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectReadonly})
 	reg(a, "tls:list", func(ctx context.Context, r *types.Empty) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return tls.NewListLogic(ctx, svcCtx).List(a.(*types.Empty))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("tls:upsert", kernel.Rule{Audit: true})
+	a.Rule("tls:upsert", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectMutating})
 	reg(a, "tls:upsert", func(ctx context.Context, r *types.TlsReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return tls.NewUpsertLogic(ctx, svcCtx).Upsert(a.(*types.TlsReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("tls:delete", kernel.Rule{Audit: true, Effect: kernel.EffectDestructive})
+	a.Rule("tls:delete", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectDestructive})
 	reg(a, "tls:delete", func(ctx context.Context, r *types.IdReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return tls.NewDeleteLogic(ctx, svcCtx).Delete(a.(*types.IdReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("connection:list", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("connection:list", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, ResourceList: "connection"})
 	reg(a, "connection:list", func(ctx context.Context, r *types.Empty) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return connection.NewListLogic(ctx, svcCtx).List(a.(*types.Empty))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("connection:upsert", kernel.Rule{Audit: true})
+	a.Rule("connection:upsert", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectMutating, ResourceList: "connection", FilterInHandler: true})
 	reg(a, "connection:upsert", func(ctx context.Context, r *types.ConnectionReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return connection.NewUpsertLogic(ctx, svcCtx).Upsert(a.(*types.ConnectionReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("connection:delete", kernel.Rule{Audit: true, Effect: kernel.EffectDestructive})
+	a.Rule("connection:delete", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "id"}})
 	reg(a, "connection:delete", func(ctx context.Context, r *types.IdReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return connection.NewDeleteLogic(ctx, svcCtx).Delete(a.(*types.IdReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("connection:reorder", kernel.Rule{Audit: true})
+	a.Rule("connection:reorder", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectIdempotent})
 	reg(a, "connection:reorder", func(ctx context.Context, r *types.ConnectionReorderReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return connection.NewReorderLogic(ctx, svcCtx).Reorder(a.(*types.ConnectionReorderReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("system:info", kernel.Rule{Audit: true})
+	a.Rule("system:info", kernel.Rule{Effect: kernel.EffectReadonly, Anonymous: true})
 	reg(a, "system:info", func(ctx context.Context, r *types.Empty) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return system.NewInfoLogic(ctx, svcCtx).Info(a.(*types.Empty))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("group:list", kernel.Rule{Effect: kernel.EffectReadonly})
+	a.Rule("group:list", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, ResourceList: "connection", FilterInHandler: true})
 	reg(a, "group:list", func(ctx context.Context, r *types.Empty) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return group.NewListLogic(ctx, svcCtx).List(a.(*types.Empty))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("group:upsert", kernel.Rule{Audit: true})
+	a.Rule("group:upsert", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectMutating})
 	reg(a, "group:upsert", func(ctx context.Context, r *types.GroupUpsertReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return group.NewUpsertLogic(ctx, svcCtx).Upsert(a.(*types.GroupUpsertReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("group:delete", kernel.Rule{Audit: true, Effect: kernel.EffectDestructive})
+	a.Rule("group:delete", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectDestructive})
 	reg(a, "group:delete", func(ctx context.Context, r *types.IdReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return group.NewDeleteLogic(ctx, svcCtx).Delete(a.(*types.IdReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("group:reorder", kernel.Rule{Audit: true})
+	a.Rule("group:reorder", kernel.Rule{Permission: "connection.admin", Audit: true, Effect: kernel.EffectIdempotent})
 	reg(a, "group:reorder", func(ctx context.Context, r *types.GroupReorderReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return group.NewReorderLogic(ctx, svcCtx).Reorder(a.(*types.GroupReorderReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("analysis:profile", kernel.Rule{Audit: true})
+	a.Rule("analysis:profile", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	app.RegisterServerStream(a, "analysis:profile", func(ctx context.Context, req *types.AnalysisProfileReq, out app.Sink[types.AnalysisProfileEvent]) error {
 		return analysis.NewProfileLogic(ctx, svcCtx).Profile(req, out)
 	})
-	a.Rule("graph:query", kernel.Rule{Audit: true})
+	a.Rule("graph:query", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "graph:query", func(ctx context.Context, r *types.GraphQueryReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return graph.NewQueryLogic(ctx, svcCtx).Query(a.(*types.GraphQueryReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("graph:schema", kernel.Rule{Audit: true})
+	a.Rule("graph:schema", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "graph:schema", func(ctx context.Context, r *types.GraphSchemaReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return graph.NewSchemaLogic(ctx, svcCtx).Schema(a.(*types.GraphSchemaReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("transfer:export", kernel.Rule{Audit: true})
+	a.Rule("transfer:export", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	app.RegisterServerStream(a, "transfer:export", func(ctx context.Context, req *types.TransferExportReq, out app.Sink[types.TransferProgressEvent]) error {
 		return transfer.NewExportLogic(ctx, svcCtx).Export(req, out)
 	})
-	a.Rule("transfer:save-file", kernel.Rule{Audit: true})
+	a.Rule("transfer:save-file", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectMutating})
 	reg(a, "transfer:save-file", func(ctx context.Context, r *types.TransferSaveFileReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return transfer.NewSaveFileLogic(ctx, svcCtx).SaveFile(a.(*types.TransferSaveFileReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("transfer:inspect", kernel.Rule{Audit: true})
+	a.Rule("transfer:inspect", kernel.Rule{Permission: "connection.write", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "transfer:inspect", func(ctx context.Context, r *types.TransferInspectReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return transfer.NewInspectLogic(ctx, svcCtx).Inspect(a.(*types.TransferInspectReq))
 		}
 		return h(ctx, r)
 	})
-	a.Rule("transfer:import", kernel.Rule{Audit: true})
+	a.Rule("transfer:import", kernel.Rule{Permission: "connection.write", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	app.RegisterServerStream(a, "transfer:import", func(ctx context.Context, req *types.TransferImportReq, out app.Sink[types.TransferProgressEvent]) error {
 		return transfer.NewImportLogic(ctx, svcCtx).Import(req, out)
 	})
-	a.Rule("transfer:upload", kernel.Rule{Audit: true})
+	a.Rule("transfer:upload", kernel.Rule{Permission: "connection.write", Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 	reg(a, "transfer:upload", func(ctx context.Context, r *types.TransferUploadReq) (any, error) {
 		h := func(ctx context.Context, a any) (any, error) {
 			return transfer.NewUploadLogic(ctx, svcCtx).Upload(a.(*types.TransferUploadReq))
 		}
 		return h(ctx, r)
 	})
+	a.Rule("credential:get", kernel.Rule{Permission: "connection.read", Effect: kernel.EffectReadonly, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
+	reg(a, "credential:get", func(ctx context.Context, r *types.CredentialGetReq) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return credential.NewGetLogic(ctx, svcCtx).Get(a.(*types.CredentialGetReq))
+		}
+		return h(ctx, r)
+	})
+	a.Rule("credential:save", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectMutating, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
+	reg(a, "credential:save", func(ctx context.Context, r *types.CredentialReq) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return credential.NewSaveLogic(ctx, svcCtx).Save(a.(*types.CredentialReq))
+		}
+		return h(ctx, r)
+	})
+	a.Rule("credential:delete", kernel.Rule{Permission: "connection.read", Audit: true, Effect: kernel.EffectDestructive, Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
+	reg(a, "credential:delete", func(ctx context.Context, r *types.CredentialGetReq) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return credential.NewDeleteLogic(ctx, svcCtx).Delete(a.(*types.CredentialGetReq))
+		}
+		return h(ctx, r)
+	})
+	a.Rule("access:who", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectReadonly, ResourceList: "connection", FilterInHandler: true})
+	reg(a, "access:who", func(ctx context.Context, r *types.AccessWhoReq) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return access.NewWhoLogic(ctx, svcCtx).Who(a.(*types.AccessWhoReq))
+		}
+		return h(ctx, r)
+	})
+	a.Rule("access:people", kernel.Rule{Permission: "connection.admin", Effect: kernel.EffectReadonly, ResourceList: "connection", FilterInHandler: true})
+	reg(a, "access:people", func(ctx context.Context, r *types.AccessPeopleReq) (any, error) {
+		h := func(ctx context.Context, a any) (any, error) {
+			return access.NewPeopleLogic(ctx, svcCtx).People(a.(*types.AccessPeopleReq))
+		}
+		return h(ctx, r)
+	})
+	a.EventRule("client:state", kernel.Rule{Permission: "connection.read", Resource: kernel.ResourceRef{Type: "connection", Field: "connection_id"}})
 }
+
+var Roles = []authz.Role{
+	{Name: "read", Permissions: []string{"connection.read", "scorix.tokens.own", "scorix.store.read"}, Description: "Opens the connections it is granted, reads keys, runs read-only console commands, sees memory"},
+	{Name: "write", Permissions: []string{"connection.read", "connection.write", "scorix.tokens.own", "scorix.store.read"}, Description: "Also adds, edits and deletes keys, imports, and runs writing console commands outside @dangerous"},
+	{Name: "owner", Permissions: []string{"connection.read", "connection.write", "connection.admin", "scorix.tokens.own", "scorix.store.read"}, Description: "Also edits and shares the connection, protects it, watches monitor and slowlog, and runs @dangerous commands; grant it on one connection or group"},
+	{Name: "auditor", Permissions: []string{"connection.read", "scorix.audit.read", "scorix.directory.read", "scorix.tokens.own", "scorix.store.read"}, Description: "Reads what read reads, the audit log and the directory of users and teams, and changes nothing"},
+	{Name: "operator", Permissions: []string{"connection.read", "scorix.users.manage", "scorix.sessions.revoke", "scorix.audit.read", "scorix.tokens.own", "scorix.directory.read", "scorix.store.read"}, Description: "Help desk: what read reads, plus users, their sessions and tokens, the audit log and the directory; grants no role"},
+	{Name: "admin", Permissions: []string{"connection.read", "connection.write", "connection.admin", "scorix.users.manage", "scorix.roles.grant", "scorix.sessions.revoke", "scorix.audit.read", "scorix.tokens.own", "scorix.directory.read", "scorix.store.read", "scorix.store.write"}, Description: "Superuser: everything, including users, teams, roles and grants, SSH, TLS and proxy profiles"},
+}
+
+const Superuser = "admin"
 
 var _ = types.Empty{}
 var _ = kernel.Rule{}

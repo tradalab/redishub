@@ -26,8 +26,12 @@ func (l *ListLogic) List(params *types.Empty) (*types.ConnectionListRes, error) 
 		return nil, err
 	}
 
+	visible := svc.Visible(l.ctx)
 	var items []types.ConnectionReq
 	for _, c := range conns {
+		if !visible(c.ID) {
+			continue
+		}
 		items = append(items, types.ConnectionReq{
 			Id:               c.ID,
 			Mode:             c.Mode,
@@ -38,10 +42,10 @@ func (l *ListLogic) List(params *types.Empty) (*types.ConnectionListRes, error) 
 			Addrs:            c.Addrs,
 			SentinelMaster:   c.SentinelMaster,
 			SentinelUsername: c.SentinelUsername,
-			SentinelPassword: "",
+			SentinelPassword: c.SentinelPassword,
 			Sock:             c.Sock,
 			Username:         c.Username,
-			Password:         "",
+			Password:         c.Password,
 			AddrMapping:      c.AddrMapping,
 			LastDb:           int32(c.LastDb),
 			ExecTimeout:      c.ExecTimeout,
@@ -58,6 +62,8 @@ func (l *ListLogic) List(params *types.Empty) (*types.ConnectionListRes, error) 
 			Color:            c.Color,
 			Tags:             decodeTags(c.Tags),
 			SortOrder:        int32(c.SortOrder),
+			CredentialMode:   c.CredentialMode,
+			Protected:        c.Protected > 0,
 		})
 	}
 
