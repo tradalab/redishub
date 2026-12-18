@@ -16,6 +16,27 @@ env:
     value: "0.0.0.0"
   - name: SCORIX_WEB_PORT
     value: "8080"
+  - name: SCORIX_WEB_HOSTS
+    value: "redishub.int.tradalab.com"
+  # Sign-in. Off loopback the web build refuses to start without one (or SCORIX_WEB_TOKEN).
+  # SCORIX_WEB_LOCAL keeps users, roles and per-connection grants in the app database; the
+  # first start logs a one-time /auth/setup link for the first admin.
+  - name: SCORIX_WEB_LOCAL
+    value: "1"
+  - name: SCORIX_WEB_ORIGIN
+    value: "https://redishub.int.tradalab.com"
+  - name: SCORIX_WEB_PASSKEYS
+    value: "1"
+  - name: SCORIX_TOKEN_MAX_DAYS
+    value: "90"
+  # Traefik runs in the k3s pod network (infra k3s_cluster_cidrs), so sign-in throttling and
+  # audit read the client address from the X-Forwarded-For hop it appends.
+  - name: SCORIX_CLIENT_IP_PROXIES
+    value: "10.42.0.0/16"
+  # - name: SCORIX_WEB_MFA_REQUIRED
+  #   value: "admin"
+  # - name: SCORIX_AUTHZ_MODE
+  #   value: "enforcing"
 service:
   enabled: true
   port: 8080
