@@ -36,7 +36,7 @@ RedisHub is a powerful, professional command center for the Redis ecosystem. Bui
 - **UI Customization**: **Compact Mode** for high-density layouts and multi-theme support.
 - **Bulk Operations**: Efficient **Bulk Delete** by prefix to manage large-scale data.
 - **High Performance**: Optimized for browsing and searching databases with 500k+ keys.
-- **Universal Support**: Native binaries for Windows, macOS (Universal), and Linux.
+- **Universal Support**: Native installers for Windows (MSI), macOS (Universal DMG), and Linux (AppImage and `.deb`).
 - **Three Languages**: English, Japanese and Vietnamese.
 
 ---

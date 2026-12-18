@@ -15,10 +15,11 @@ import { Button } from "@tradalab/lyra/ui"
 import { PlatePicker, ReleaseNotes } from "@tradalab/lyra/blocks"
 import { openExternal } from "@/api/modules"
 import { Spinner } from "@tradalab/lyra/ui"
-import { version } from "../../../package.json"
+import { useAppVersion } from "@/hooks/api/system.api"
 
 export function SettingPanelGeneral() {
   const { t } = useTranslation()
+  const version = useAppVersion()
   const { checkUpdate, fullUpdate, newVersion, notes, loading } = useUpdater()
   const { theme, setTheme } = useTheme()
   const [checked, setChecked] = useState(false)
@@ -130,7 +131,7 @@ export function SettingPanelGeneral() {
             )}
           </Button>
           <FieldDescription>
-            {checked ? (newVersion ? t("update_available", { v: newVersion }) : t("up_to_date")) : `${t("current_version")}: v${version}`}
+            {checked ? (newVersion ? t("update_available", { v: newVersion }) : t("up_to_date")) : version && `${t("current_version")}: v${version}`}
           </FieldDescription>
           {checked && newVersion && notes && <ReleaseNotes notes={notes} onOpenLink={openExternal} className="text-muted-foreground" />}
         </Field>

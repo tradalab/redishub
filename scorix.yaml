@@ -17,6 +17,7 @@ package:
     - { os: windows, arch: amd64, format: msi }
     - { os: darwin, arch: universal, format: dmg }
     - { os: linux, arch: amd64, format: appimage }
+    - { os: linux, arch: amd64, format: deb }
   windows:
     upgrade_code: deae281f-e7ee-41cd-bc53-b3d37b5b3737
   # SIGNING IS OFF ON PURPOSE (2026-09-11), not pending. Leaving it enabled makes
@@ -40,6 +41,7 @@ package:
       gpg_key_env: LINUX_GPG_KEY
   update:
     checksums: true
+    appcast: true
     sign_key_env: SCORIX_UPDATE_PRIVATE_KEY  # Ed25519 private key (base64); CI secret
 
 app:

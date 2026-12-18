@@ -3,7 +3,7 @@
 import { ReactNode } from "react"
 import { Info, SlidersHorizontal } from "lucide-react"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@tradalab/lyra/ui"
-import { version } from "../../../package.json"
+import { useAppVersion } from "@/hooks/api/system.api"
 import { openExternal } from "@/api/modules"
 import { useTranslation } from "react-i18next"
 import { Panel } from "@tradalab/lyra/blocks"
@@ -12,6 +12,7 @@ import { SettingPanelAbout } from "./setting-panel-about"
 
 export function SettingDialog({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  const version = useAppVersion()
 
   return (
     <Dialog>
@@ -46,7 +47,7 @@ export function SettingDialog({ children }: { children: ReactNode }) {
             >
               Powered by scorix
             </button>
-            <span className="text-xs font-bold">v{version}</span>
+            {version && <span className="text-xs font-bold">v{version}</span>}
           </div>
         </DialogFooter>
       </DialogContent>
