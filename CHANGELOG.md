@@ -2,6 +2,40 @@
 
 ---
 
+## [1.20.0]
+
+### 🚀 Features
+
+- **web:** Sign-in for the web build. With `SCORIX_WEB_LOCAL=1` RedisHub keeps its own users: a one-time setup link for the first admin, invites, password resets, sessions you can see and revoke, personal access tokens, an audit log, and command-line rescue. Single sign-on through one or more OIDC providers works alone or beside it, and their groups can become teams and roles
+- **web:** Two-step sign-in with an authenticator app and passkeys, required per role if you choose
+- **access:** Six roles - `read`, `write`, `owner`, `auditor`, `operator`, `admin` - granted everywhere, on one connection or on a group, to a person or a team, with an expiry if you want. **Share** on a connection or group shows who can open it and why
+- **connections:** A **Protected** switch per connection. On a protected connection `FLUSHALL`, `CONFIG SET`, scripts, **Delete keys by prefix** and the other destructive commands need `owner` and a sign-in from the last 5 minutes
+- **connections:** Each person can sign in to Redis with their own ACL user instead of the login saved on the connection, so Redis applies their own rights
+- **console:** `MULTI`, `EXEC`, `DISCARD`, `WATCH`, `UNWATCH` and `SELECT` run in the console, on a Redis connection kept for that tab, and the prompt follows the database you select
+- **workspace:** Pinned and recent connections, personal search presets, and language and theme are kept per account in the web build
+- **updater:** Updates download inside the app with progress and Cancel, then install now or when you quit; a version can be skipped, and the AppImage updates itself
+- **updater:** If a new version fails to start, RedisHub goes back to the previous one and says so once
+- **packaging:** A `.deb` package for Debian and Ubuntu, and Releases carry an `appcast.json` so the updater picks the right file for each install
+
+### 🐛 Fixes
+
+- **connections:** A connection saved with a dial timeout of 0 opens again, with the default of 60 seconds
+- **settings:** The version shown in Settings is the one of the running app
+
+### ⚠️ Behavior changes
+
+- **web:** The web build no longer starts on a public address without a sign-in method (`SCORIX_WEB_LOCAL`, OIDC or `SCORIX_WEB_TOKEN`)
+- **connections:** Every connection that existed before 1.20.0 is protected after the upgrade; new connections start unprotected
+- **connections:** Changing where a connection points, or how it signs in to Redis, deletes the Redis logins people saved for it
+- **web:** Slow Query needs `owner` on the connection, since the slow log shows other clients' commands and their arguments
+- **security:** Saved passwords on connections and on SSH, TLS and proxy profiles are write-only: forms show **Set** and keep the stored value when left empty
+
+### 🔧 Chores
+
+- **deps:** Scorix v0.46.0 and Lyra 3.27.0
+
+---
+
 ## [1.19.0]
 
 ### 🚀 Features

@@ -1,6 +1,6 @@
 {
   "name": "shell",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "private": true,
   "scripts": {
     "copy-monaco": "node scripts/copy-monaco.mjs",

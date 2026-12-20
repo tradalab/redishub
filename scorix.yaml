@@ -46,7 +46,7 @@ package:
 
 app:
   name: RedisHub
-  version: 1.19.0
+  version: 1.20.0
   identifier: com.tradalab.redishub
   single_instance: true
   description: "RedisHub"
