@@ -21,6 +21,7 @@
 
 - **connections:** A connection saved with a dial timeout of 0 opens again, with the default of 60 seconds
 - **settings:** The version shown in Settings is the one of the running app
+- **web:** Password reset links and sign-in links stop working once the account's password, email or user name changes
 
 ### ⚠️ Behavior changes
 
@@ -29,10 +30,12 @@
 - **connections:** Changing where a connection points, or how it signs in to Redis, deletes the Redis logins people saved for it
 - **web:** Slow Query needs `owner` on the connection, since the slow log shows other clients' commands and their arguments
 - **security:** Saved passwords on connections and on SSH, TLS and proxy profiles are write-only: forms show **Set** and keep the stored value when left empty
+- **web:** Confirming who you are before a protected action asks for every factor you have: your password and your authenticator code, or a passkey if you have only passkeys
+- **macos:** The app is ad-hoc signed, so a downloaded copy is no longer reported as damaged. It is still not signed with an Apple Developer ID, so macOS asks once before opening it
 
 ### 🔧 Chores
 
-- **deps:** Scorix v0.46.0 and Lyra 3.27.0
+- **deps:** Scorix v0.48.0 and Lyra 3.27.0
 
 ---
 

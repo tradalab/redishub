@@ -129,10 +129,10 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/tinylib/msgp v1.6.4 h1:mOwYbyYDLPj35mkA2BjjYejgJk9BuHxDdvRnb6v2ZcQ=
 github.com/tinylib/msgp v1.6.4/go.mod h1:RSp0LW9oSxFut3KzESt5Voq4GVWyS+PSulT77roAqEA=
-github.com/tradalab/scorix v0.46.0 h1:ALFPlAYkLML0UTgoLGe1QqclfSrMb7zq4uPWjxBdpnM=
-github.com/tradalab/scorix v0.46.0/go.mod h1:xuLV3KYOVgh7J4FnpSDMF3ffiLdeOHgNGdLbEOLZ7YE=
-github.com/tradalab/scorix/auth v0.46.0 h1:S7brj5TPxPoODvsqYol5qkCxwyJr9RumfL9WZVhkaXQ=
-github.com/tradalab/scorix/auth v0.46.0/go.mod h1:3kJIDwDXJVjwPmq/fGaP1ne6vJRlX9UZBEbU0C+w9Pg=
+github.com/tradalab/scorix v0.48.0 h1:JX33jZA9NjEy9zaxTIp5vnBiplbn6An+cApKmGjQfpY=
+github.com/tradalab/scorix v0.48.0/go.mod h1:xuLV3KYOVgh7J4FnpSDMF3ffiLdeOHgNGdLbEOLZ7YE=
+github.com/tradalab/scorix/auth v0.48.0 h1:kg0OBXyxlvQJ14pTFSqeTvQuiJUx92dviwvVXterIDs=
+github.com/tradalab/scorix/auth v0.48.0/go.mod h1:+U2DT4TcbwEpC2mXLQP5HtmsJxI3IsdMHPqep0dYRWI=
 github.com/vmihailenco/msgpack/v5 v5.4.1 h1:cQriyiUvjTwOHg8QZaPihLWeRAAVoCpE00IUPn0Bjt8=
 github.com/vmihailenco/msgpack/v5 v5.4.1/go.mod h1:GaZTsDaehaPpQVyxrf5mtQlH+pc21PIudVV/E3rRQok=
 github.com/vmihailenco/tagparser/v2 v2.0.0 h1:y09buUbR+b5aycVFQs/g70pqKVZNBmxwAhO7/IwNM9g=
