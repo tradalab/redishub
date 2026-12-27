@@ -35,7 +35,7 @@
 
 ### 🔧 Chores
 
-- **deps:** Scorix v0.48.0 and Lyra 3.27.0
+- **deps:** Scorix v0.49.0 and Lyra 3.28.0
 
 ---
 
