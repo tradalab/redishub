@@ -23,6 +23,8 @@ RedisHub is a powerful, professional command center for the Redis ecosystem. Bui
 - **Export & Import**: Keys to NDJSON or MessagePack and back again, analysis and slow-log results to JSON or CSV.
 - **Module Support**: Browse and edit RedisJSON documents, and query graphs with Cypher on FalkorDB.
 - **Read-only Connections**: Mark a connection read-only and RedisHub's backend refuses every write command before it reaches Redis.
+- **Team Access Control**: In the web build, people sign in with their own accounts, single sign-on or passkeys, and get roles per connection or group. Protected connections ask for a recent sign-in before destructive commands, each person can use their own Redis ACL login, and every action lands in an audit log.
+- **In-app Updates**: Updates download inside the app and install now or on quit; a version that fails to start is rolled back.
 - **Advanced Filtering**: Substring, glob and regex patterns, several at once, with saved presets.
 - **Multi-Tab Interface**: Navigate multiple connections and tasks simultaneously.
 - **Rich Key Inspector**: Redesigned key-detail view with a type badge, one-click copy, humanized TTL, live memory (`MEMORY USAGE`) and encoding (`OBJECT ENCODING`) insights, and infinite-scroll value tables for large collections.
